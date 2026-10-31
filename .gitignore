@@ -1,0 +1,13 @@
+# Local Wi-Fi credentials
+/code/OpenMV/wifi_config.py
+
+# Python-generated files
+__pycache__/
+*.py[cod]
+
+# Raw video recordings
+*.TS
+*.mp4
+*.mov
+*.avi
+*.mkv
