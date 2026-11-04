@@ -1,0 +1,22 @@
+{
+  "video": "C:\\Users\\ben88\\OneDrive\\桌面\\OpenMV-N6\\images\\Car_Cam_01\\car_capture_vedio\\FILE261005-230528F.TS",
+  "model": "C:\\Users\\ben88\\OneDrive\\桌面\\OpenMV-N6\\training\\model_02_256\\my_model.pt",
+  "note": "Local .pt inference; not an exact N6 .bin / Soft-NMS replay.",
+  "source_fps": 29.97002997002997,
+  "start_s": 8.0,
+  "processed_frames": 899,
+  "imgsz": 192,
+  "confidence": 0.4,
+  "nms_iou": 0.5,
+  "raw_detection_count": 1787,
+  "track_rows": 2753,
+  "roughness_definition": "RMS centre second difference on consecutive matched, confirmed frames (px/frame^2); lower can also indicate lag.",
+  "roughness_triplets": 1052,
+  "raw_roughness": 42.73603154943024,
+  "kalman_roughness": 14.396704023308237,
+  "plotted_track_id": 181,
+  "paired_confirmed_frames": 1524,
+  "median_centre_gap_px": 8.484047426916334,
+  "median_width_gap_px": 11.553874936686682,
+  "predicted_only_track_frames": 596
+}
