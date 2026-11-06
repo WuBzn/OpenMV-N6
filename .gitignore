@@ -1,5 +1,6 @@
 # Local Wi-Fi credentials
 /code/OpenMV/wifi_config.py
+/video capture/wifi_config.py
 
 # Python-generated files
 __pycache__/
