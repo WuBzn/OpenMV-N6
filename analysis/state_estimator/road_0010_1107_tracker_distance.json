@@ -1,0 +1,27 @@
+{
+  "source_video": "C:\\Users\\ben88\\OneDrive\\\u684c\u9762\\OpenMV-N6\\videos\\openmv_n6\\1107\\road_0010.mjpeg",
+  "output_video": "C:\\Users\\ben88\\OneDrive\\\u684c\u9762\\OpenMV-N6\\analysis\\state_estimator\\road_0010_1107_tracker_distance.mp4",
+  "model": "C:\\Users\\ben88\\OneDrive\\\u684c\u9762\\OpenMV-N6\\training\\model_02_256\\my_model.pt",
+  "tracker_implementation": "C:\\Users\\ben88\\OneDrive\\\u684c\u9762\\OpenMV-N6\\deploy\\openmv_n6\\my_model_02_n6.py",
+  "start_frame": 192,
+  "processed_frames": 257,
+  "source_fps_metadata": 16.032,
+  "approximate_start_s": 11.976047904191617,
+  "approximate_duration_s": 16.030439121756487,
+  "output_size_wh": [
+    560,
+    350
+  ],
+  "geometry_metadata": "C:\\Users\\ben88\\OneDrive\\\u684c\u9762\\OpenMV-N6\\analysis\\state_estimator\\road_0005_1107_roll_corrected.json",
+  "distance_map_metadata": "C:\\Users\\ben88\\OneDrive\\\u684c\u9762\\OpenMV-N6\\analysis\\state_estimator\\road_0005_1107_y_distance_rough.json",
+  "distance_scale": 0.85,
+  "distance_formula_m": "364.72633329156554 / (y_px - 149.4556720645723)",
+  "distance_smoothing": {
+    "state": "forward_distance_m, forward_velocity_m_s",
+    "acceleration_std_m_s2": 10.0,
+    "contact_y_std_px": 2.0,
+    "near_distance_display_cap": "if raw <20 m, display <= raw + max(1 m, 10% raw)",
+    "predicted_tracks": "distance prediction only; no YOLO score or measurement update"
+  },
+  "note": "Offline .pt replay and exploratory paint-mark scale; not an N6 .bin run, camera calibration, measured distance, or FCW warning."
+}

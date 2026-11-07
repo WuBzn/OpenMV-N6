@@ -1,0 +1,51 @@
+{
+  "source_video": "C:\\Users\\ben88\\OneDrive\\\u684c\u9762\\OpenMV-N6\\videos\\openmv_n6\\1107\\road_0005.mjpeg",
+  "output_video": "C:\\Users\\ben88\\OneDrive\\\u684c\u9762\\OpenMV-N6\\analysis\\state_estimator\\road_0005_1107_roll_corrected.mp4",
+  "source_fps_metadata": 16.501,
+  "start_frame": 380,
+  "processed_frames": 165,
+  "approximate_start_s": 23.028907338949153,
+  "approximate_duration_s": 9.999393976122658,
+  "source_width": 640,
+  "source_height": 400,
+  "output_width": 560,
+  "output_height": 350,
+  "rotation_ccw_degrees": 4.9,
+  "rotation_centre_xy": [
+    319.5,
+    199.5
+  ],
+  "crop_xywh_in_rotated_image": [
+    40,
+    25,
+    560,
+    350
+  ],
+  "source_to_output_affine_2x3": [
+    [
+      0.9963452961909064,
+      0.08541692313736747,
+      -55.872998298899404
+    ],
+    [
+      -0.08541692313736747,
+      0.9963452961909064,
+      3.019820352303082
+    ]
+  ],
+  "output_to_source_affine_2x3": [
+    [
+      0.9963452961909066,
+      -0.08541692313736748,
+      55.92674280211228
+    ],
+    [
+      0.08541692313736748,
+      0.9963452961909066,
+      1.763715797792612
+    ]
+  ],
+  "border": "none after centre crop",
+  "resized": false,
+  "note": "Image roll correction only; camera pitch and ground-plane scale are not calibrated."
+}
