@@ -31,8 +31,9 @@ COLORS = (
     (255, 0, 255), (0, 255, 0), (255, 255, 0),
 )
 
-MIN_NEW_SCORE = 0.4
-MIN_UPDATE_SCORE = 0.2
+# Order follows LABELS: bicycle, bus, car, motorcycle, person, truck.
+NEW_SCORE_BY_CLASS = (0.5, 0.5, 0.6, 0.6, 0.5, 0.5)
+UPDATE_SCORE_BY_CLASS = (0.3, 0.3, 0.4, 0.4, 0.3, 0.3)
 MAX_TRACKS = 16
 MAX_MISSES = 3
 MAX_MISSING_SECONDS = 0.6
@@ -255,7 +256,14 @@ def hungarian_assignment(cost):
 class TrackManager:
     """Class-gated Hungarian association and short-gap prediction."""
 
-    def __init__(self):
+    def __init__(self, new_scores=NEW_SCORE_BY_CLASS,
+                 update_scores=UPDATE_SCORE_BY_CLASS):
+        if len(new_scores) != len(LABELS) or len(update_scores) != len(LABELS) or \
+                any(not (0 <= update <= new <= 1)
+                    for new, update in zip(new_scores, update_scores)):
+            raise ValueError("Invalid per-class tracking thresholds")
+        self.new_scores = new_scores
+        self.update_scores = update_scores
         self.tracks = []
         self.next_id = 1
         self.frame_size = None
@@ -269,7 +277,8 @@ class TrackManager:
         self.frame_size = (width, height)
         usable = [(cls, float(score), box) for cls, score, box in detections
                   if 0 <= cls < len(LABELS) and finite(score)
-                  and MIN_UPDATE_SCORE <= score <= 1.0 and valid_box(box, width, height)]
+                  and self.update_scores[cls] <= score <= 1.0
+                  and valid_box(box, width, height)]
         usable.sort(key=lambda item: item[1], reverse=True)
         usable = usable[:MAX_TRACKS * 2]
 
@@ -334,7 +343,8 @@ class TrackManager:
                        if i not in failed_tracks and track.misses <= MAX_MISSES
                        and track.missing_seconds <= MAX_MISSING_SECONDS]
         for di, (class_id, score, box) in enumerate(usable):
-            if di in used_detections or score < MIN_NEW_SCORE or len(self.tracks) >= MAX_TRACKS:
+            if di in used_detections or score < self.new_scores[class_id] or \
+                    len(self.tracks) >= MAX_TRACKS:
                 continue
             if any(track.class_id == class_id and box_iou(track.filter.box(), box) > 0.7
                    for track in self.tracks):
@@ -350,7 +360,8 @@ def flatten_detections(grouped):
 
 
 class YoloV8PixelBoxes:
-    def __init__(self, nms_class, score_threshold=0.4, nms_threshold=0.1):
+    def __init__(self, nms_class, score_threshold=min(UPDATE_SCORE_BY_CLASS),
+                 nms_threshold=0.1):
         self.nms_class = nms_class
         self.score_threshold = score_threshold
         self.nms_threshold = nms_threshold
@@ -386,7 +397,7 @@ def main():
     import ml
     from ml.utils import NMS, draw_predictions
 
-    postprocess = YoloV8PixelBoxes(NMS, score_threshold=0.4)
+    postprocess = YoloV8PixelBoxes(NMS, score_threshold=min(UPDATE_SCORE_BY_CLASS))
     model = ml.Model("/rom/my_model_02_n6.bin", postprocess=postprocess)
     print("Input:", model.input_shape, "Output:", model.output_shape)
 

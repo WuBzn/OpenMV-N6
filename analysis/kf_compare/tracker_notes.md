@@ -28,8 +28,8 @@ These are engineering starting points, **not values calibrated on the N6**.
 
 | Parameter | Current value | Purpose |
 |---|---:|---|
-| New-track score | 0.4 | Avoid starting tracks from low-score Soft-NMS remnants |
-| Update score | 0.2 | Allow an existing track to use a somewhat weaker detection |
+| New-track score | Car/motorcycle 0.6; other classes 0.5 | Avoid starting tracks from low-score detections |
+| Update score | Car/motorcycle 0.4; other classes 0.3 | Allow an existing track to use a weaker matched detection |
 | Match gate | IoU ≥ 0.1 or centre distance ≤ 0.8 average box size | Reject distant pairs |
 | Confirmation | 2 consecutive matches | Avoid showing one-frame false positives |
 | Expiry | >3 misses or >0.6 s missing | Limit prediction-only display |
@@ -41,8 +41,10 @@ These are engineering starting points, **not values calibrated on the N6**.
 | Q acceleration std | 0.6, 0.6, 0.5 normalized units/s² | Initial motion noise |
 | Q ratio drift | 0.05² × dt | Allow slow aspect-ratio change |
 
-The original model threshold (0.4) and Soft-NMS settings (score threshold
-0.1, sigma 0.1) are unchanged. Valid pairs retain the original class, IoU, and
+The model prefilter is 0.3 so lower-scoring update candidates can reach the
+tracker. Soft-NMS settings (score threshold 0.1, sigma 0.1) are unchanged.
+Earlier replay comparisons below used the previous 0.4 prefilter and 0.4/0.2
+tracker thresholds. Valid pairs retain the original class, IoU, and
 centre-distance gates. Hungarian assignment minimizes the total cost
 `1.25 - (IoU + 0.25 / (1 + normalized centre distance))`. A dummy column per
 track permits an unmatched result; its cost of 32 prioritizes the number of
@@ -52,8 +54,9 @@ when geometry alone cannot distinguish them.
 
 ## Verification
 
-`python -B -m unittest discover -s code -p 'test_kalman_tracking.py' -v`
-passes twelve desktop tests: box reconstruction, constant velocity, jitter
+`python -B -m unittest discover -s code/laptop -p 'test_kalman_tracking.py' -v`
+passes thirteen desktop tests: class-specific birth/update gates, box
+reconstruction, constant velocity, jitter
 reduction, irregular intervals, short missing periods, multiple targets, track
 confirmation, invalid input handling, the expected YOLO pixel geometry, and
 Hungarian assignment and gating.
@@ -85,13 +88,13 @@ The local `.pt` replay still does not establish the preprocessing or input
 shape of the N6 `.bin`; verify those on the board using the printed model shapes.
 
 ```powershell
-python -B code/compare_kf_video.py --video "images/Car_Cam_01/car_capture_vedio/FILE261005-224022F.TS" --model "training/model_02_256/my_model.pt" --start 8 --max-frames 240 --imgsz 256 --conf 0.4 --output "analysis/kf_compare_road_256.mp4"
+python -B code/laptop/compare_kf_video.py --video "videos/car_capture_vedio/FILE261005-224022F.TS" --model "training/model_02_256/my_model.pt" --start 8 --max-frames 240 --imgsz 256 --conf 0.4 --output "analysis/kf_compare/224022_road/raw_vs_kf_256_8s_replay.mp4"
 ```
 
 The 192-pixel example and measurements below describe the earlier replay and
 are retained for reproducibility.
 
-`code/compare_kf_video.py` runs the project's `model_02_256/my_model.pt`
+`code/laptop/compare_kf_video.py` runs the project's `model_02_256/my_model.pt`
 checkpoint on each source-video frame, passes the resulting boxes to the same
 `TrackManager` used on the N6, and writes a side-by-side video (raw YOLO on the
 left, Kalman tracks on the right), a per-track CSV, a trajectory plot, and a
@@ -99,7 +102,7 @@ JSON summary. Use source-video time (`frame / FPS`) for `dt`, not desktop
 inference wall time. Example:
 
 ```powershell
-python -B code/compare_kf_video.py --video "images/Car_Cam_01/car_capture_vedio/FILE261005-224022F.TS" --model "training/model_02_256/my_model.pt" --start 8 --max-frames 240 --imgsz 192 --conf 0.4 --output "analysis/kf_compare_road.mp4"
+python -B code/laptop/compare_kf_video.py --video "videos/car_capture_vedio/FILE261005-224022F.TS" --model "training/model_02_256/my_model.pt" --start 8 --max-frames 240 --imgsz 192 --conf 0.4 --output "analysis/kf_compare/224022_road/raw_vs_kf_192_rect_8s_replay.mp4"
 ```
 
 The example processed 240 frames at 29.97 source FPS. There were 146 raw
@@ -117,11 +120,14 @@ OpenMV preprocessing, or Soft-NMS. For exact N6-detector replay, record the
 board's post-NMS boxes and frame timestamps for the same sequence, then feed
 those records to the tracker on the desktop.
 
+The saved comparisons below predate the current per-class score gates.
+Rerunning these commands with the current tracker can produce different counts.
+
 ### Additional road clips
 
 All three use frames 8–16 seconds, `model_02_256/my_model.pt`, `imgsz=192`,
-confidence 0.4, and the same KF defaults. Each generated an MP4, CSV, plot,
-and JSON summary under `analysis/kf_compare_<clip time>.*`.
+confidence 0.4, and the then-current KF defaults. Each generated an MP4, CSV,
+plot, and JSON summary in its source clip folder under `analysis/kf_compare/`.
 
 | Source clip | Scene and confirmed tracks | Raw → KF centre roughness (px/frame²) | Finding |
 |---|---:|---:|---|
@@ -137,9 +143,11 @@ ID persistence is an acceptance criterion.
 
 ### Hungarian replay
 
-`hungarian_225926.mp4` replays the same 240 source frames and model settings as
-the earlier greedy `kf_compare_225926.mp4`. It shows raw YOLO on the left and
-Hungarian/Kalman tracks on the right. `greedy_vs_hungarian_225926.mp4` places
+[`raw_vs_hungarian_8s.mp4`](225926_motorcycles/raw_vs_hungarian_8s.mp4) replays
+the same 240 source frames and model settings as the earlier greedy
+[`raw_vs_kf_192_8s.mp4`](225926_motorcycles/raw_vs_kf_192_8s.mp4). It shows raw
+YOLO on the left and Hungarian/Kalman tracks on the right.
+[`greedy_vs_hungarian_8s.mp4`](225926_motorcycles/greedy_vs_hungarian_8s.mp4) places
 the tracked halves of those two videos side by side for direct visual review.
 The Hungarian replay processed 352 detections. It is a desktop replay using
 the local `.pt` model; neither video is an N6 hardware recording. Different
@@ -147,7 +155,7 @@ track counts or ID labels alone do not establish better identity accuracy.
 
 ### Longer assignment comparisons
 
-`code/compare_assignment_video.py` runs one desktop YOLO inference per frame
+`code/laptop/compare_assignment_video.py` runs one desktop YOLO inference per frame
 and feeds identical detections and source-video timestamps to the previous
 greedy selection rule and the deployed Hungarian `TrackManager`. The left panel
 shows greedy/Kalman tracks; the right panel shows Hungarian/Kalman tracks.
@@ -155,9 +163,9 @@ Three 30-second clips (899 frames each, source time 8–38 s) are available:
 
 | Output | Scene | Detections |
 |---|---|---:|
-| `analysis/kf_compare/assignment_225926_30s.mp4` | Several motorcycles | 817 |
-| `analysis/kf_compare/assignment_230528_30s.mp4` | Urban car and motorcycle traffic | 1,787 |
-| `analysis/kf_compare/assignment_224022_30s.mp4` | Sparser road scene | 637 |
+| [225926 motorcycles](225926_motorcycles/greedy_vs_hungarian_30s.mp4) | Several motorcycles | 817 |
+| [230528 city](230528_city/greedy_vs_hungarian_30s.mp4) | Urban car and motorcycle traffic | 1,787 |
+| [224022 road](224022_road/greedy_vs_hungarian_30s.mp4) | Sparser road scene | 637 |
 
 Matching JSON summaries sit beside each video. The first 240 frames of all
 three greedy runs reproduce the previous replay's detection, track-frame, and
@@ -169,9 +177,9 @@ ground-truth evaluations of identity accuracy.
 The same three 30-second segments were also rendered with raw YOLO detections
 on the left and Kalman/Hungarian tracks on the right:
 
-- `analysis/kf_compare/yolo_vs_kf_hungarian_225926_30s.mp4`
-- `analysis/kf_compare/yolo_vs_kf_hungarian_230528_30s.mp4`
-- `analysis/kf_compare/yolo_vs_kf_hungarian_224022_30s.mp4`
+- [225926 motorcycles](225926_motorcycles/raw_vs_hungarian_30s.mp4)
+- [230528 city](230528_city/raw_vs_hungarian_30s.mp4)
+- [224022 road](224022_road/raw_vs_hungarian_30s.mp4)
 
 Each video has 899 readable frames. Its raw detection count and Hungarian
 track-frame count match the corresponding greedy-versus-Hungarian replay.

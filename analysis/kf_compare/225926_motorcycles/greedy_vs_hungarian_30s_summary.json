@@ -1,7 +1,7 @@
 {
   "source_video": "C:\\Users\\ben88\\OneDrive\\\u684c\u9762\\OpenMV-N6\\images\\Car_Cam_01\\car_capture_vedio\\FILE261005-225926F.TS",
   "model": "C:\\Users\\ben88\\OneDrive\\\u684c\u9762\\OpenMV-N6\\training\\model_02_256\\my_model.pt",
-  "output_video": "C:\\Users\\ben88\\OneDrive\\\u684c\u9762\\OpenMV-N6\\analysis\\kf_compare\\assignment_225926_30s.mp4",
+  "output_video": "C:\\Users\\ben88\\OneDrive\\\u684c\u9762\\OpenMV-N6\\analysis\\kf_compare\\225926_motorcycles\\greedy_vs_hungarian_30s.mp4",
   "start_s": 8.0,
   "requested_seconds": 30.0,
   "actual_seconds": 29.996633333333335,

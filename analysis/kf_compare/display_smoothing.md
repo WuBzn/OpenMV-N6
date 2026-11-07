@@ -30,9 +30,9 @@ videos around rapid camera or object motion before increasing smoothing.
 
 Side-by-side videos (left: active 256 Kalman box; right: retired smoother):
 
-- `kf_compare_road_256_vs_smooth.mp4`
-- `kf_compare_225926_256_vs_smooth.mp4`
-- `kf_compare_230528_256_vs_smooth.mp4`
+- [224022 road](224022_road/kf_256_vs_smooth_8s.mp4)
+- [225926 motorcycles](225926_motorcycles/kf_256_vs_smooth_8s.mp4)
+- [230528 city](230528_city/kf_256_vs_smooth_8s.mp4)
 
 The deployment script has not been retested on the N6 hardware. Its model
 input and FPS still need device verification.

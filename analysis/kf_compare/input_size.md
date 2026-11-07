@@ -34,8 +34,11 @@ does not measure N6 FPS.
 
 Artifacts:
 
-- Previous: `kf_compare_road.mp4`, `.csv`, `.png`, `_summary.json`
-- Square 192 control: `kf_compare_road_192_square.mp4`, `.csv`, `.png`, `_summary.json`
-- Current 256: `kf_compare_road_256.mp4`, `.csv`, `.png`, `_summary.json`
-- Synchronized tracker-only view: `kf_compare_road_192_vs_256.mp4`
-- Three-frame visual preview: `kf_compare_road_192_vs_256_preview.png`
+- Previous 192 with minimum padding: [raw_vs_kf_192_rect_8s.mp4](224022_road/raw_vs_kf_192_rect_8s.mp4)
+- Square 192 control: [raw_vs_kf_192_square_8s.mp4](224022_road/raw_vs_kf_192_square_8s.mp4)
+- Square 256: [raw_vs_kf_256_8s.mp4](224022_road/raw_vs_kf_256_8s.mp4)
+- Synchronized tracker view: [kf_192_vs_256_8s.mp4](224022_road/kf_192_vs_256_8s.mp4)
+- Three-frame preview: [kf_192_vs_256_8s_preview.png](224022_road/kf_192_vs_256_8s_preview.png)
+
+The raw-versus-KF videos have CSV, trajectory PNG, and JSON summary files
+with the same filename stem in `224022_road/`.

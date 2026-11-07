@@ -12,7 +12,7 @@ from unittest.mock import patch
 import numpy as np
 
 
-SCRIPT = Path(__file__).resolve().parents[1] / "deploy" / "openmv_n6" / "my_model_02_n6.py"
+SCRIPT = Path(__file__).resolve().parents[2] / "deploy" / "openmv_n6" / "my_model_02_n6.py"
 SPEC = importlib.util.spec_from_file_location("n6_tracker", SCRIPT)
 tracker = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(tracker)
@@ -151,6 +151,31 @@ class KalmanTrackingTests(unittest.TestCase):
         old_id = manager.tracks[0].id
         manager.step([(2, 0.9, (100, 80, 60, 50))], 640, 480, 1.5)
         self.assertNotEqual(manager.tracks[0].id, old_id)
+
+    def test_per_class_birth_and_update_thresholds_preserve_existing_id(self):
+        self.assertEqual(tracker.NEW_SCORE_BY_CLASS,
+                         (0.5, 0.5, 0.6, 0.6, 0.5, 0.5))
+        self.assertEqual(tracker.UPDATE_SCORE_BY_CLASS,
+                         (0.3, 0.3, 0.4, 0.4, 0.3, 0.3))
+        box = (100, 80, 60, 50)
+        for class_id, (new_score, update_score) in enumerate(zip(
+                tracker.NEW_SCORE_BY_CLASS, tracker.UPDATE_SCORE_BY_CLASS)):
+            with self.subTest(class_id=class_id):
+                manager = tracker.TrackManager()
+                self.assertEqual(manager.step([(class_id, new_score - 0.01, box)],
+                                              640, 480, None), [])
+                tracks = manager.step([(class_id, new_score, box)],
+                                      640, 480, 0.1)
+                self.assertEqual(len(tracks), 1)
+                track_id = tracks[0].id
+                tracks = manager.step([(class_id, update_score - 0.01, box)],
+                                      640, 480, 0.1)
+                self.assertFalse(tracks[0].matched)
+                tracks = manager.step([(class_id, update_score, box)],
+                                      640, 480, 0.1)
+                self.assertEqual(len(tracks), 1)
+                self.assertEqual(tracks[0].id, track_id)
+                self.assertTrue(tracks[0].matched)
 
     def test_model_output_is_interpreted_in_input_pixels(self):
         captured = []

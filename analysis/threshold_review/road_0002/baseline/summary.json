@@ -1,0 +1,22 @@
+{
+  "source_video": "C:\\Users\\ben88\\OneDrive\\\u684c\u9762\\OpenMV-N6\\videos\\openmv_n6\\road_0002.mjpeg",
+  "output_video": "C:\\Users\\ben88\\OneDrive\\\u684c\u9762\\OpenMV-N6\\analysis\\threshold_review\\road_0002\\baseline\\raw_vs_tracker.mp4",
+  "model": "C:\\Users\\ben88\\OneDrive\\\u684c\u9762\\OpenMV-N6\\training\\model_02_256\\my_model.pt",
+  "start_frame": 240,
+  "processed_frames": 468,
+  "source_fps_metadata": 15.598,
+  "approximate_start_s": 15.386588024105654,
+  "approximate_duration_s": 30.003846647006025,
+  "raw_detection_count": 3921,
+  "confirmed_track_frames": 3508,
+  "predicted_only_track_frames": 611,
+  "unique_confirmed_track_ids": 115,
+  "model_input": 256,
+  "confidence": 0.2,
+  "new_track_score": 0.4,
+  "update_score": 0.2,
+  "threshold_review": true,
+  "nms_iou": 0.5,
+  "output_codec": "H.264",
+  "note": "Real N6 camera footage, offline .pt detection and exact deployed TrackManager; not N6 .bin inference, Soft-NMS, or measured hardware FPS."
+}
