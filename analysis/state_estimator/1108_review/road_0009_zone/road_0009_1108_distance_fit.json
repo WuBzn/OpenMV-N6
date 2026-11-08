@@ -1,0 +1,89 @@
+{
+  "source_video": "C:\\Users\\ben88\\OneDrive\\桌面\\OpenMV-N6\\videos\\openmv_n6\\1108\\road_0009.mp4",
+  "source_frame": 504,
+  "source_time_s": 46.74457429048414,
+  "image_size_wh": [
+    640,
+    400
+  ],
+  "coordinate_origin": "top left; y increases downward",
+  "anchor_y_px_near_to_far": [
+    385.0,
+    284.0,
+    240.0,
+    227.0
+  ],
+  "anchor_distance_offsets_m": [
+    0.0,
+    4.0,
+    10.0,
+    14.0
+  ],
+  "assumed_lane_dash_m": 4.0,
+  "assumed_lane_gap_m": 6.0,
+  "marking_specification": "https://law.moj.gov.tw/LawClass/LawAll.aspx?PCode=K0040014#182",
+  "nearest_dash_distance_m": 4.0826801308493685,
+  "model": "forward_ground_distance_m = scale_m_px / (y_px - horizon_y_px)",
+  "scale_m_px": 833.3846169447496,
+  "horizon_y_px": 180.87506516376786,
+  "fit_residual_y_px": [
+    0.0019108227175479442,
+    -0.017475001968819015,
+    0.05304898512486034,
+    -0.03748480591386283
+  ],
+  "ignore_if_y_less_than": 202,
+  "endpoint_reading_std_px_near_to_far": [
+    3.0,
+    2.0,
+    2.0,
+    2.0
+  ],
+  "pixel_reading_sensitivity_only": {
+    "220": {
+      "nominal_m": 21.30060076606142,
+      "endpoint_reading_5th_95th_m": [
+        19.966426217233913,
+        23.165466686990218
+      ]
+    },
+    "240": {
+      "nominal_m": 14.095315610124716,
+      "endpoint_reading_5th_95th_m": [
+        13.348410661000957,
+        14.873575252538364
+      ]
+    },
+    "260": {
+      "nominal_m": 10.532515681303714,
+      "endpoint_reading_5th_95th_m": [
+        9.673665079912176,
+        11.414669196086694
+      ]
+    },
+    "280": {
+      "nominal_m": 8.407416542786274,
+      "endpoint_reading_5th_95th_m": [
+        7.57594136559563,
+        9.293357759075095
+      ]
+    },
+    "300": {
+      "nominal_m": 6.99588728497901,
+      "endpoint_reading_5th_95th_m": [
+        6.216354563451797,
+        7.837720490898573
+      ]
+    },
+    "350": {
+      "nominal_m": 4.927627128144863,
+      "endpoint_reading_5th_95th_m": [
+        4.28922002833985,
+        5.645102599172282
+      ]
+    }
+  },
+  "arrow_tip_y_px_approx": 267,
+  "arrow_tip_distance_m_approx": 9.676461509427472,
+  "note": "Local visual fit for 1108 road_0009 around 46.74 s. The farther dash is partly obscured by a car. Pixel sensitivity excludes road-marking size differences, camera pitch/height changes, lens distortion, and camera-to-bumper offset. Do not use as validated warning distances."
+}

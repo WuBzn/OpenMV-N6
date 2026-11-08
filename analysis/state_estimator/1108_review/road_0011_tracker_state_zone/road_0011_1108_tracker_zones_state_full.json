@@ -1,0 +1,50 @@
+{
+  "source_video": "C:\\Users\\ben88\\OneDrive\\桌面\\OpenMV-N6\\videos\\openmv_n6\\1108\\road_0011.mp4",
+  "output_video": "analysis\\state_estimator\\1108_review\\road_0011_tracker_state_zone\\road_0011_1108_tracker_zones_state_full.mp4",
+  "source_interval_frames": [
+    0,
+    689
+  ],
+  "source_fps_metadata": 11.476,
+  "processed_frames": 689,
+  "output_size_wh": [
+    804,
+    400
+  ],
+  "panel_width_px": 164,
+  "tracker_implementation": "C:\\Users\\ben88\\OneDrive\\桌面\\OpenMV-N6\\deploy\\openmv_n6\\my_model_02_n6.py",
+  "distance_formula_m": "833.3846169447496 / (y_px - 180.87506516376786) for y_px >= 202; 833.3846169447496 / (202 - 180.87506516376786) + 833.3846169447496 * (202 - y_px) / (202 - 180.87506516376786)^2 otherwise",
+  "ignore_if_y_less_than": 202,
+  "distance_min_y_px": null,
+  "estimate_all_detections": true,
+  "distance_extrapolation_start_y_px": 202,
+  "distance_within_lane_only": false,
+  "lane_edges_at_cutoff_and_bottom": [
+    304.0,
+    335.0,
+    -16.0,
+    655.0
+  ],
+  "distance_bands_m": [
+    20,
+    15,
+    10,
+    5
+  ],
+  "geometry_metadata": "C:\\Users\\ben88\\OneDrive\\桌面\\OpenMV-N6\\analysis\\state_estimator\\1108_review\\road_0009_zone\\road_0009_geometry.json",
+  "distance_map_metadata": "C:\\Users\\ben88\\OneDrive\\桌面\\OpenMV-N6\\analysis\\state_estimator\\1108_review\\road_0009_zone\\road_0009_1108_distance_fit.json",
+  "distance_scale": 1.0,
+  "calibration_status": "1108 road_0009 暫定估距，套用 road_0011；待實測",
+  "relative_speed": {
+    "unit": "km/h",
+    "definition": "slope of the causal smoothed-distance trend; positive = opening, negative = closing",
+    "pixel_median_frames": 5,
+    "distance_smoothing_time_constant_s": 0.5,
+    "speed_trend_window_s": 3.0,
+    "minimum_trend_span_for_display_s": 0.0,
+    "minimum_trend_points_for_display": 2,
+    "maximum_trend_residual_for_display_m": null,
+    "maximum_absolute_display_speed_kmh": null
+  },
+  "note": "Offline .pt replay with estimates for every matched detection, including far-zone extrapolation and side traffic; not a measured N6 run or an FCW warning."
+}

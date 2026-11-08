@@ -63,23 +63,30 @@ def load_settings(clip):
     return source, metadata
 
 
-def zone_grid(clip, width, height, scale, horizon, cutoff):
+def zone_grid(clip, width, height, scale, horizon, cutoff, lane_edges=None,
+              distances_m=None, cutoff_color=None, lane_line_thickness=1,
+              lane_line_strength=None):
     """Return a static translucent grid and the y positions used by the key."""
-    if (width, height) != (560, 350):
+    if lane_edges is None and (width, height) != (560, 350):
         raise ValueError("Lane guide was composed for corrected 560 x 350 video")
-    if clip not in LANE_EDGES:
+    if lane_edges is None and clip not in LANE_EDGES:
         raise ValueError("No lane guide for {}".format(clip))
+    edges = lane_edges if lane_edges is not None else LANE_EDGES[clip]
+    if len(edges) != 4:
+        raise ValueError("Lane guide needs four x coordinates")
+    distances = distances_m if distances_m is not None else DISTANCES_M
     positions = {metres: round(horizon + scale / metres)
-                 for metres in DISTANCES_M}
-    if not all(cutoff < y < height for y in positions.values()):
-        raise ValueError("Distance lines fall outside the corrected frame")
+                 for metres in distances
+                 if cutoff < round(horizon + scale / metres) < height}
+    if not positions and distances_m != []:
+        raise ValueError("No distance lines remain below the don't-care boundary")
 
     tint = np.zeros((height, width, 3), dtype=np.uint8)
     alpha = np.zeros((height, width), dtype=np.float32)
 
     def lane_x(y, side, outer=False):
         fraction = (y - cutoff) / (height - 1 - cutoff)
-        left_top, right_top, left_bottom, right_bottom = LANE_EDGES[clip]
+        left_top, right_top, left_bottom, right_bottom = edges
         left = left_top + fraction * (left_bottom - left_top)
         right = right_top + fraction * (right_bottom - right_top)
         # Red always bounds precisely the central third of the yellow pair.
@@ -126,11 +133,16 @@ def zone_grid(clip, width, height, scale, horizon, cutoff):
     for side in (-1, 1):
         draw_line((lane_x(cutoff, side, outer=True), cutoff),
                   (lane_x(height - 1, side, outer=True), height - 1),
-                  AMBER[::-1], 1, 0.65)
+                  AMBER[::-1], lane_line_thickness,
+                  lane_line_strength if lane_line_strength is not None else 0.65)
         draw_line((lane_x(cutoff, side), cutoff),
                   (lane_x(height - 1, side), height - 1),
-                  CORAL[::-1], 1, 0.70)
-    draw_line((0, cutoff), (width - 1, cutoff), AMBER[::-1], 1, 0.62)
+                  CORAL[::-1], lane_line_thickness,
+                  lane_line_strength if lane_line_strength is not None else 0.70)
+    boundary_rgb = cutoff_color if cutoff_color is not None else AMBER
+    draw_line((0, cutoff), (width - 1, cutoff), boundary_rgb[::-1],
+              2 if cutoff_color is not None else 1,
+              0.86 if cutoff_color is not None else 0.62)
     for metres, y in positions.items():
         draw_line((0, y), (width - 1, y), MINT[::-1], 1, 0.46)
     return tint, alpha, lines, line_alpha, positions
@@ -140,7 +152,9 @@ def font(path, size):
     return ImageFont.truetype(str(path), size)
 
 
-def panel_image(clip, metadata, positions, cutoff, height, integrated=False):
+def panel_image(clip, metadata, positions, cutoff, height, integrated=False,
+                calibration_label=None, distances_m=None,
+                measurement_cutoff=None, extrapolate_distance=False):
     canvas = Image.new("RGB", (PANEL_WIDTH, height), (17, 24, 31))
     draw = ImageDraw.Draw(canvas)
     draw.rounded_rectangle((16, 15, 41, 40), radius=7, fill=(31, 50, 56))
@@ -150,15 +164,23 @@ def panel_image(clip, metadata, positions, cutoff, height, integrated=False):
     draw.text((51, 15), title, font=font(FONT_BOLD, 19), fill=(239, 246, 247))
     draw.text((18, 50), subtitle, font=font(FONT, 12),
               fill=(151, 172, 178))
+    if calibration_label:
+        draw.text((18, 64), calibration_label, font=font(FONT, 10),
+                  fill=(234, 189, 119))
     draw.line((18, 75, PANEL_WIDTH - 18, 75), fill=(46, 64, 71), width=1)
     draw.text((18, 86), "距離帶", font=font(FONT_BOLD, 12), fill=(151, 172, 178))
-    for index, metres in enumerate(DISTANCES_M):
+    distances = distances_m if distances_m is not None else DISTANCES_M
+    for index, metres in enumerate(distances):
         y = 114 + index * 35
-        draw.line((19, y + 9, 49, y + 9), fill=MINT, width=2)
-        draw.ellipse((29, y + 5, 37, y + 13), fill=MINT)
+        visible = metres in positions
+        colour = MINT if visible else (99, 117, 119)
+        draw.line((19, y + 9, 49, y + 9), fill=colour, width=2)
+        draw.ellipse((29, y + 5, 37, y + 13), fill=colour)
         draw.text((61, y - 3), "{} m".format(metres),
-                  font=font(FONT_BOLD, 17), fill=(230, 244, 241))
-        draw.text((157, y + 1), "y = {}".format(positions[metres]),
+                  font=font(FONT_BOLD, 17),
+                  fill=(230, 244, 241) if visible else (129, 146, 149))
+        draw.text((157, y + 1),
+                  "y = {}".format(positions[metres]) if visible else "忽略區",
                   font=font(FONT, 11), fill=(136, 159, 166))
     draw.line((18, 257, PANEL_WIDTH - 18, 257), fill=(46, 64, 71), width=1)
     for x, colour, label in ((19, CORAL, "中央"), (96, AMBER, "兩側"),
@@ -166,8 +188,17 @@ def panel_image(clip, metadata, positions, cutoff, height, integrated=False):
         draw.rounded_rectangle((x, 267, x + 11, 278), radius=3, fill=colour)
         draw.text((x + 16, 262), label, font=font(FONT, 11),
                   fill=(208, 220, 221))
-    draw.text((18, 287), "y < {} 不估距  ·  尚未校正".format(cutoff),
-              font=font(FONT, 11), fill=(234, 189, 119))
+    if extrapolate_distance:
+        draw.text((18, 287), "* y < {} 外推估距  ·  待實測".format(cutoff),
+                  font=font(FONT, 11), fill=(234, 189, 119))
+    elif measurement_cutoff is not None and measurement_cutoff > cutoff:
+        draw.text((18, 281), "y < {} 區域外".format(cutoff),
+                  font=font(FONT, 11), fill=(234, 189, 119))
+        draw.text((18, 296), "y < {} 不估距  ·  待實測".format(
+            measurement_cutoff), font=font(FONT, 11), fill=(234, 189, 119))
+    else:
+        draw.text((18, 287), "y < {} 不估距  ·  尚未校正".format(cutoff),
+                  font=font(FONT, 11), fill=(234, 189, 119))
     draw.line((18, 312, PANEL_WIDTH - 18, 312), fill=(46, 64, 71), width=1)
     start = metadata["approximate_start_s"]
     end = start + metadata["approximate_duration_s"]
@@ -189,9 +220,10 @@ def make_frame(frame, rotation, crop, static_grid, panel, progress):
     road = (road.astype(np.float32) * (1 - line_alpha[..., None]) +
             lines.astype(np.float32) * line_alpha[..., None]).astype(np.uint8)
     canvas = np.concatenate((road, panel), axis=1)
+    panel_width = panel.shape[1]
     cv2.rectangle(canvas, (width + 18, height - 7),
-                  (width + PANEL_WIDTH - 18, height - 5), (61, 71, 67), -1)
-    bar_width = round((PANEL_WIDTH - 36) * progress)
+                  (width + panel_width - 18, height - 5), (61, 71, 67), -1)
+    bar_width = round((panel_width - 36) * progress)
     if bar_width:
         cv2.rectangle(canvas, (width + 18, height - 7),
                       (width + 18 + bar_width, height - 5), MINT[::-1], -1)

@@ -16,7 +16,7 @@ import time
 SD_DIR = "/sdcard"
 CLIP_MS = 60 * 1000  # One minute per file.
 SYNC_MS = 10 * 1000  # Flush data to the card every 10 seconds.
-JPEG_QUALITY = 75
+JPEG_QUALITY = 85
 
 
 def make_trip_dir():
