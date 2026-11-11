@@ -1,12 +1,18 @@
-"""Record road video on an OpenMV N6 to a microSD card.
+"""Record road video and per-frame camera tilt on an OpenMV N6.
 
 Run from OpenMV IDE to test. For recording on power-up, copy this file to the
 microSD card root as main.py. Each power-up creates a new trip directory.
 Press the N6's SW button after parking to close the current file before
 removing power.
+
+Each clip has a matching *_imu.csv file. Frame numbers start at 0, t_ms is
+relative to the clip start, and near level pitch is positive down/negative up.
+Record a few seconds while parked to measure the mounting angle without
+vehicle acceleration affecting the IMU reading.
 """
 
 import csi
+import imu
 import machine
 import mjpeg
 import os
@@ -16,7 +22,7 @@ import time
 SD_DIR = "/sdcard"
 CLIP_MS = 60 * 1000  # One minute per file.
 SYNC_MS = 10 * 1000  # Flush data to the card every 10 seconds.
-JPEG_QUALITY = 85
+JPEG_QUALITY = 75
 
 
 def make_trip_dir():
@@ -51,33 +57,49 @@ def main():
 
     while True:
         path = "%s/road_%04d.mjpeg" % (folder, clip)
-        video = mjpeg.Mjpeg(path)
-        started = time.ticks_ms()
-        last_sync = started
-        frames = 0
-        stop_requested = False
-        print("Recording:", path)
+        tilt_path = "%s/road_%04d_imu.csv" % (folder, clip)
+        with open(tilt_path, "w") as tilt_log:
+            tilt_log.write("frame,t_ms,pitch_deg,roll_deg\n")
+            video = mjpeg.Mjpeg(path)
+            started = time.ticks_ms()
+            last_sync = started
+            frames = 0
+            stop_requested = False
+            print("Recording:", path)
+            print("Camera tilt:", tilt_path)
 
-        try:
-            led.on()
-            while time.ticks_diff(time.ticks_ms(), started) < CLIP_MS:
-                if stop_button.value() == 0:
-                    stop_requested = True
-                    break
-
-                video.write(camera.snapshot(), quality=JPEG_QUALITY)
-                frames += 1
-
-                now = time.ticks_ms()
-                if time.ticks_diff(now, last_sync) >= SYNC_MS:
-                    video.sync()
-                    last_sync = now
-        finally:
-            # MJPEG needs close() to make the completed clip playable.
             try:
-                video.close()
+                led.on()
+                while time.ticks_diff(time.ticks_ms(), started) < CLIP_MS:
+                    if stop_button.value() == 0:
+                        stop_requested = True
+                        break
+
+                    frame = camera.snapshot()
+                    t_ms = time.ticks_diff(time.ticks_ms(), started)
+                    pitch = imu.pitch()
+                    roll = imu.roll()
+                    if pitch > 180:
+                        pitch -= 360
+                    if roll > 180:
+                        roll -= 360
+
+                    video.write(frame, quality=JPEG_QUALITY)
+                    tilt_log.write("%d,%d,%.2f,%.2f\n" %
+                                   (frames, t_ms, pitch, roll))
+                    frames += 1
+
+                    now = time.ticks_ms()
+                    if time.ticks_diff(now, last_sync) >= SYNC_MS:
+                        video.sync()
+                        tilt_log.flush()
+                        last_sync = now
             finally:
-                led.off()
+                # MJPEG needs close() to make the completed clip playable.
+                try:
+                    video.close()
+                finally:
+                    led.off()
 
         print("Saved:", path, "frames:", frames)
         if stop_requested:
