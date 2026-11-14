@@ -91,18 +91,18 @@ M7 回放與評估：讀取 M0 的每幀紀錄，跑同一份 TrackManager / TTC
 
 ### 2.2 模組現況
 
-| 模組 | 責任 | 現有檔案 | 現況 |
+| 模組 | 責任 | 程式位置 | 現況 |
 |---|---|---|---|
-| M0 擷取與紀錄 | 影像、時間戳、IMU、每幀輸出 | [video_recording.py](../code/OpenMV/street_image/video_recording.py) | **部分完成**：錄影與 pitch/roll CSV 已有；偵測結果與 track 輸出還沒寫進紀錄 |
-| M1 偵測 | YOLOv8 六類 + Soft-NMS | [my_model_02_n6.py](../deploy/openmv_n6/my_model_02_n6.py)（`YoloV8PixelBoxes`） | **已完成**：沿用，本文件不改 |
-| M2 Tracker | 跨幀配對、ID、生命週期 | 同上（`TrackManager`）、[test_kalman_tracking.py](../code/laptop/test_kalman_tracking.py) | **需修改**：目前是 SORT 加上類別 gating；要改成兩段配對與類別群組，並加入 M3 補償 |
-| M3 自車運動 | 由 IMU 算出 pitch/yaw 造成的畫面位移與地平線 | — | **未開始** |
-| M4 TTC 估計 | 尺度法 + 距離法 | 距離：[camera_calibration](../analysis/camera_calibration/)、[render_tracker_zones_speed.py](../code/laptop/render_tracker_zones_speed.py)（`CausalGroundMotion`） | **部分完成**：距離換算已有；現有的相對速度延遲 1–2 秒，只能用來顯示。尺度法還沒做 |
-| M5 CIPV 選擇 | 判斷誰在自車路徑上、誰最近 | [render_road_zones.py](../code/laptop/render_road_zones.py)（手動畫的區域，只用於顯示） | **未開始** |
-| M6 警示邏輯 | 門檻、持續時間、遲滯 | — | **未開始** |
-| M7 回放與評估 | 用桌機重現板上結果、計算指標 | [compare_kf_video.py](../code/laptop/compare_kf_video.py)、[compare_assignment_video.py](../code/laptop/compare_assignment_video.py)、[render_tracker_zones_speed.py](../code/laptop/render_tracker_zones_speed.py) | **部分完成**：目前是 `.pt` 模型的回放，還沒有 N6 偵測結果的回放與 FCW 指標 |
+| M0 擷取與紀錄 | 影像、時間戳、IMU、每幀輸出 | [code/M0](../code/M0/)：`video_recording.py`、`street_view_capture.py`、`convert_videos_to_mp4.py` | **部分完成**：錄影與 pitch/roll CSV 已有；偵測結果與 track 輸出還沒寫進紀錄 |
+| M1 偵測 | YOLOv8 六類 + Soft-NMS | [my_model_02_n6.py](../deploy/openmv_n6/my_model_02_n6.py)（`YoloV8PixelBoxes`），說明見 [code/M1](../code/M1/) | **已完成**：沿用，本文件不改 |
+| M2 Tracker | 跨幀配對、ID、生命週期 | 同上（`TrackManager`）；測試在 [code/M2](../code/M2/) | **需修改**：目前是 SORT 加上類別 gating；要改成兩段配對與類別群組，並加入 M3 補償 |
+| M3 自車運動 | 由 IMU 算出 pitch/yaw 造成的畫面位移與地平線 | [code/M3](../code/M3/)：`rotate_video_about_center.py` | **未開始**：只有離線、固定角度的 roll 校正，IMU 補償還沒做 |
+| M4 TTC 估計 | 尺度法 + 距離法 | [code/M4](../code/M4/)：距離標定擬合、`render_tracker_zones_speed.py`（`CausalGroundMotion`） | **部分完成**：距離換算已有；現有的相對速度延遲 1–2 秒，只能用來顯示。尺度法還沒做 |
+| M5 CIPV 選擇 | 判斷誰在自車路徑上、誰最近 | [code/M5](../code/M5/)：`render_road_zones.py`（手動畫的區域，只用於顯示） | **未開始** |
+| M6 警示邏輯 | 門檻、持續時間、遲滯 | [code/M6](../code/M6/)（目前只有 README） | **未開始** |
+| M7 回放與評估 | 用桌機重現板上結果、計算指標 | [code/M7](../code/M7/)：`compare_kf_video.py`、`compare_assignment_video.py`、`render_n6_tracker_videos.py`、`replay_n6_mjpeg.py` | **部分完成**：目前是 `.pt` 模型的回放，還沒有 N6 偵測結果的回放與 FCW 指標 |
 
-相關筆記：[tracker_notes.md](../analysis/kf_compare/tracker_notes.md)、[state estimator README](../analysis/state_estimator/tracker_zones_speed/README.md)、[rough_y_distance_README.md](../analysis/state_estimator/rough_y_distance_README.md)、[TODO](../TODO)。
+各資料夾的程式說明見 [code/README.md](../code/README.md)。先前放在 `analysis/` 的分析筆記與結果（tracker 筆記、state estimator README、比較影片的 CSV 與摘要等）已從工作目錄移除，需要時可從 commit `801fa9e` 取回。
 
 ---
 
@@ -112,14 +112,14 @@ M7 回放與評估：讀取 M0 的每幀紀錄，跑同一份 TrackManager / TTC
 
 ### 3.1 相機與幾何（來自 road_0002 標定）
 
-資料來源：[road_0002_distance_fit.json](../analysis/camera_calibration/road_0002_distance_fit.json)。
+資料來源：`analysis/camera_calibration/road_0002_distance_fit.json`，由 [code/M4/fit_road_0002_distance.py](../code/M4/fit_road_0002_distance.py) 產生。這個檔案已從工作目錄移除，可以從 commit `801fa9e` 取回，或重新執行擬合程式產生。
 
 | 量 | 數值 | 可信度 |
 |---|---|---|
 | 影像尺寸 | 640×400（`csi.VGA`，PAG7936） | 已確認 |
 | 焦距 f | ≈ 544 px（水平 FOV ≈ 61°） | 推算值：假設光心在中間列、IMU pitch 等於光軸 pitch |
-| 相機 pitch | ≈ 12.3° 向下 | IMU 讀值，需靜態量測確認（TODO 第 1 項） |
-| 相機高度 | 0.8–1.05 m | 依假設不同而變，需實測（TODO 第 2 項） |
+| 相機 pitch | ≈ 12.3° 向下 | IMU 讀值，需靜態量測確認（第 7 節 M0） |
+| 相機高度 | 0.8–1.05 m | 依假設不同而變，需實測（第 7 節 M0） |
 | 距離模型（影像座標，y 向下為正） | `Z = 532.886 / (y_top − 86.829)` 公尺 | 已用 2.61 m、7.76 m 兩條線擬合；12.6 m 留作驗證點（假設值 12.96 m） |
 | 可信距離範圍 | 約 2.5–13 m | 超過 13 m 沒有量測點 |
 
@@ -210,7 +210,7 @@ M7 回放與評估：讀取 M0 的每幀紀錄，跑同一份 TrackManager / TTC
 
 ### 5.1 M0 擷取與紀錄
 
-**目的：** 讓桌機能完全重現板上的偵測結果，並為評估提供時間對齊的資料。這也是 [tracker_notes.md](../analysis/kf_compare/tracker_notes.md) 裡建議的做法。
+**目的：** 讓桌機能完全重現板上的偵測結果，並為評估提供時間對齊的資料。
 
 **每幀紀錄（每段影片一組 CSV）：**
 
@@ -286,7 +286,7 @@ CIPV 可以保留比較久，但依 D4，只有預測的幀不能升級警示。
 **驗收：**
 - 在評估片段上，CIPV 的 ID 中斷次數比目前版本少（目標值在取得基準後再訂）。
 - 新目標從出現到確認 ≤ 0.3 s。
-- [test_kalman_tracking.py](../code/laptop/test_kalman_tracking.py) 的既有測試全部通過，並新增兩段配對和類別群組的測試。
+- [test_kalman_tracking.py](../code/M2/test_kalman_tracking.py) 的既有測試全部通過，並新增兩段配對和類別群組的測試。
 
 ### 5.4 M3 自車運動
 
@@ -294,7 +294,7 @@ CIPV 可以保留比較久，但依 D4，只有預測的幀不能升級警示。
 
 **做法：**
 
-1. **靜態基準**：停車時錄幾秒，取 pitch 的平均值當 `pitch_ref`（TODO 第 1 項），並用標定點確認 `horizon_ref`。
+1. **靜態基準**：停車時錄幾秒，取 pitch 的平均值當 `pitch_ref`（第 7 節 M0），並用標定點確認 `horizon_ref`。
 2. **動態 pitch**：`Δθ = pitch(t) − pitch_ref`，地平線 `horizon_top(t) = horizon_top_ref − f · tan(Δθ)`。
    - 目前錄影腳本的定義是 pitch 向下為正。相機向下傾時，遠方景物在畫面上會往上移，所以上式是減號。**請在第一次實驗時用一個固定目標確認方向。**
 3. **加減速的干擾**：加速度計算出的 pitch 在煞車時會偏掉。如果能讀到角速度，就用互補濾波：短時間用角速度積分，長時間用加速度計拉回。
@@ -343,7 +343,7 @@ CIPV 可以保留比較久，但依 D4，只有預測的幀不能升級警示。
 
 **量測：** 接地點 `y_top` 用原始偵測框的下緣。只有以下條件都成立時才有效：
 - 框的下緣不在畫面底部（留 2 px）。
-- 換算出的 Z 落在可信範圍內（目前 2.5–13 m；完成 TODO 第 3 項後延伸到 20 m）。
+- 換算出的 Z 落在可信範圍內（目前 2.5–13 m；完成第 7 節 M0 的 2–20 m 地面標定後延伸到 20 m）。
 
 **換算：** `Z = 532.886 / (y_top − horizon_top(t))`，`horizon_top(t)` 來自 M3。
 
@@ -376,7 +376,7 @@ CIPV 可以保留比較久，但依 D4，只有預測的幀不能升級警示。
 | 條件 | 判斷方式 |
 |---|---|
 | 距離有效 | `|X| ≤ EGO_HALF_WIDTH_M + MARGIN_M`，暫定 0.9 m + 0.3 m |
-| 距離無效（太遠或被切到） | 退回影像走廊：框底中點落在目前手動畫的走廊射線之間（[render_road_zones.py](../code/laptop/render_road_zones.py) 的幾何） |
+| 距離無效（太遠或被切到） | 退回影像走廊：框底中點落在目前手動畫的走廊射線之間（[render_road_zones.py](../code/M5/render_road_zones.py) 的幾何） |
 | 轉彎中（M3 `turning`） | 走廊依 yaw 方向偏移，或暫停新的 CIPV 切換（第 3 階段實作） |
 
 **排序：** 距離有效時按 Z 排序，否則按接地點 `y_top` 排序（越下面越近）。
@@ -444,7 +444,7 @@ CIPV 可以保留比較久，但依 D4，只有預測的幀不能升級警示。
 #### 工具
 
 - **N6 紀錄回放腳本**：讀取 M0 的 CSV → 跑 `TrackManager` + M4/M5/M6 → 輸出 CSV 與疊圖影片（CIPV 標示、TTC、警示等級）。
-- **單元測試**：擴充 [test_kalman_tracking.py](../code/laptop/test_kalman_tracking.py)，加入尺度濾波器、兩段配對、類別群組、CIPV 遲滯、警示遲滯的測試。
+- **單元測試**：擴充 [test_kalman_tracking.py](../code/M2/test_kalman_tracking.py)，加入尺度濾波器、兩段配對、類別群組、CIPV 遲滯、警示遲滯的測試。
 
 ---
 
@@ -488,7 +488,9 @@ in_path, is_cipv, warn_level
 ### M0 基礎量測（前置作業）
 
 - [ ] 在 N6 上執行 `my_model_02_n6.py`，記錄 `StageMs` 和總 FPS。完成定義：有一段 ≥ 1 分鐘的實測數據，寫進第 3.6 節。
-- [ ] 完成 [TODO](../TODO) 的三項標定（靜態 pitch、相機高度、2–20 m 地面標記）。完成定義：更新 `road_*_distance_fit.json`，可信範圍延伸到 20 m。
+- [ ] 靜態 pitch：車輛停在平坦路面且靜止時，連續讀取 `imu.pitch()`，確認穩定值與角度方向。完成定義：`pitch_ref` 寫進第 3.1 節。
+- [ ] 相機高度：量測地面到鏡頭中心的垂直高度，確認先前約 78 cm 的估計（擬合推估為 0.8–1.05 m）。完成定義：實測值寫進第 3.1 節。
+- [ ] 地面標定點：從相機正下方往前量出 2、3、5、8、10、15、20 m，在固定拍攝設定下記錄每個標記在原始畫面中的 y 座標。完成定義：用 [code/M4](../code/M4/) 的擬合程式更新距離模型，可信範圍延伸到 20 m。
 - [ ] 確認 N6 的 `imu` 模組能不能讀到角速度，記下 API 名稱與單位。完成定義：寫進第 5.4 節。
 - [ ] 實作 M0 每幀紀錄（`*_frames.csv`、`*_detections.csv`）。完成定義：桌機回放結果和板上一致。
 - [ ] 錄資料集 A（靜態）。完成定義：算出 `σ_ℓ` 與 `σ_y`，更新 5.5 節的 R。
@@ -524,7 +526,7 @@ in_path, is_cipv, warn_level
 
 | 風險 | 影響 | 對策 |
 |---|---|---|
-| 遠處目標太小（30 m 機車只有 13 px） | 尺度法雜訊大，收斂慢 | 第一版限定 ≤ 30 km/h；考慮提高模型輸入解析度（見 [input_size.md](../analysis/kf_compare/input_size.md)） |
+| 遠處目標太小（30 m 機車只有 13 px） | 尺度法雜訊大，收斂慢 | 第一版限定 ≤ 30 km/h；考慮提高模型輸入解析度 |
 | 煞車時加速度計的 pitch 偏掉 | 距離法在最需要的時候失準 | 尺度法為主（D2）；能讀角速度就用互補濾波 |
 | 路面不平、上下坡 | 平面路面假設不成立 | 距離只用來排序與判斷走廊，不單獨觸發警示 |
 | 框沒有貼合車身（含陰影、側面） | 框寬不是真實車寬的固定比例；前車轉向時寬度會變 | 尺度法看的是比例變化，固定偏差影響不大；轉向時用長寬比變化標記為不可信 |
@@ -532,7 +534,7 @@ in_path, is_cipv, warn_level
 | 夜間、雨天、逆光 | 漏偵測、框抖動 | 不在第一版範圍 |
 | 沒有自車速度 | 無法算 THW，也無法分辨前車靜止或在移動 | 第一版只用 TTC；之後可考慮 GPS |
 | N6 算力未實測 | FPS 可能低於 10 | M0 先量測；FCW 模組的計算量要很小（每個 track 只是 2×2 的 KF） |
-| 距離標定只到約 13 m | 距離法的可用範圍小 | TODO 第 3 項延伸到 20 m |
+| 距離標定只到約 13 m | 距離法的可用範圍小 | 第 7 節 M0 的地面標定，延伸到 20 m |
 
 ---
 
@@ -551,7 +553,7 @@ in_path, is_cipv, warn_level
 - ISO 15623, Intelligent transport systems — Forward vehicle collision warning systems — Performance requirements and test procedures.
 
 **專案內部**
-- [tracker_notes.md](../analysis/kf_compare/tracker_notes.md)：目前 tracker 的實作與參數
-- [tracker_zones_speed/README.md](../analysis/state_estimator/tracker_zones_speed/README.md)：距離與相對速度原型
-- [road_0002_distance_fit.json](../analysis/camera_calibration/road_0002_distance_fit.json)、[fit_road_0002_distance.py](../code/laptop/fit_road_0002_distance.py)：距離標定
-- [TODO](../TODO)：待做的標定項目
+- [code/README.md](../code/README.md)：M0–M7 各模組的程式與說明
+- [deploy/openmv_n6/my_model_02_n6.py](../deploy/openmv_n6/my_model_02_n6.py)：目前的偵測與 tracker 實作與參數
+- [code/M4/fit_road_0002_distance.py](../code/M4/fit_road_0002_distance.py)：距離標定擬合
+- 先前的分析筆記與結果（`analysis/`，包括 tracker 筆記、state estimator README、標定輸出）已從工作目錄移除，可從 commit `801fa9e` 取回

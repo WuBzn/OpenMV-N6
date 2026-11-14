@@ -13,6 +13,7 @@ import os
 from pathlib import Path
 import statistics
 import subprocess
+import sys
 
 import cv2
 import imageio_ffmpeg
@@ -20,6 +21,8 @@ import numpy as np
 from PIL import Image, ImageDraw
 from ultralytics import YOLO
 
+# render_road_zones lives in code/M5 (CIPV corridor and zone geometry).
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "M5"))
 from render_tracker_distance_clip import (replay, tracker, transform_point,
                                           transformed_box)
 from render_road_zones import (AMBER, CORAL, DEFAULT_CLIPS, DISTANCE_MAP,

@@ -16,7 +16,7 @@ from ultralytics import YOLO
 
 
 ROOT = Path(__file__).resolve().parents[2]
-REPLAY_PATH = ROOT / "analysis/1106_tracker_test/n6_replay/replay_n6_mjpeg.py"
+REPLAY_PATH = Path(__file__).resolve().with_name("replay_n6_mjpeg.py")
 SPEC = importlib.util.spec_from_file_location("n6_replay", REPLAY_PATH)
 replay = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(replay)

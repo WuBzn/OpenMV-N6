@@ -1,6 +1,6 @@
 """Convert raw recordings under videos/ into browser-playable MP4 files.
 
-Run from anywhere with: python code/laptop/convert_videos_to_mp4.py
+Run from anywhere with: python code/M0/convert_videos_to_mp4.py
 Original .mjpeg, .TS, and .NMEA files are retained. Existing MP4 files are skipped.
 """
 

@@ -10,13 +10,16 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 
 import cv2
 import imageio_ffmpeg
 import numpy as np
 from ultralytics import YOLO
 
-from render_n6_tracker_videos import replay, tracker
+# render_n6_tracker_videos lives in code/M7 (replay and evaluation).
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "M7"))
+from render_n6_tracker_videos import replay, tracker  # noqa: E402
 
 
 ROOT = Path(__file__).resolve().parents[2]

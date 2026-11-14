@@ -16,7 +16,7 @@ import numpy as np
 from ultralytics import YOLO
 
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 DEPLOY_SCRIPT = ROOT / "deploy" / "openmv_n6" / "my_model_02_n6.py"
 SPEC = importlib.util.spec_from_file_location("n6_tracker", DEPLOY_SCRIPT)
 tracker = importlib.util.module_from_spec(SPEC)
