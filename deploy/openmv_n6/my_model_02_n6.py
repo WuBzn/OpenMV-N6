@@ -279,8 +279,11 @@ class TrackManager:
                   if 0 <= cls < len(LABELS) and finite(score)
                   and self.update_scores[cls] <= score <= 1.0
                   and valid_box(box, width, height)]
-        usable.sort(key=lambda item: item[1], reverse=True)
-        usable = usable[:MAX_TRACKS * 2]
+        # Break score ties by input order. int8 model scores often tie, and
+        # MicroPython's sort is not stable, so the board and desktop replay
+        # could otherwise process tied boxes in different orders.
+        ranked = sorted(range(len(usable)), key=lambda i: (-usable[i][1], i))
+        usable = [usable[i] for i in ranked[:MAX_TRACKS * 2]]
 
         alive = []
         for track in self.tracks:
@@ -352,6 +355,21 @@ class TrackManager:
             self.tracks.append(Track(self.next_id, class_id, score, box, width, height))
             self.next_id += 1
         return self.tracks
+
+
+def draw_tracks(image, tracks, draw_predictions):
+    """Draw confirmed tracks; tracks without a detection this frame are gray."""
+    for track in tracks:
+        if not track.confirmed:
+            continue
+        box = clip_box(track.filter.box(), image.width(), image.height())
+        if box is None:
+            continue
+        label = "{} #{}".format(LABELS[track.class_id], track.id)
+        if not track.matched:
+            label += " pred"
+        color = COLORS[track.class_id] if track.matched else (128, 128, 128)
+        draw_predictions(image, [box], [label], [color], format=None)
 
 
 def flatten_detections(grouped):
@@ -427,17 +445,7 @@ def main():
         tracks = manager.step(detections, image.width(), image.height(), dt)
         stage_us[2] += time.ticks_diff(time.ticks_us(), stage_start)
         stage_start = time.ticks_us()
-        for track in tracks:
-            if not track.confirmed:
-                continue
-            box = clip_box(track.filter.box(), image.width(), image.height())
-            if box is None:
-                continue
-            label = "{} #{}".format(LABELS[track.class_id], track.id)
-            if not track.matched:
-                label += " pred"
-            color = COLORS[track.class_id] if track.matched else (128, 128, 128)
-            draw_predictions(image, [box], [label], [color], format=None)
+        draw_tracks(image, tracks, draw_predictions)
         stage_us[3] += time.ticks_diff(time.ticks_us(), stage_start)
         report_frames += 1
         if report_frames == 30:

@@ -93,7 +93,7 @@ M7 回放與評估：讀取 M0 的每幀紀錄，跑同一份 TrackManager / TTC
 
 | 模組 | 責任 | 程式位置 | 現況 |
 |---|---|---|---|
-| M0 擷取與紀錄 | 影像、時間戳、IMU、每幀輸出 | [code/M0](../code/M0/)：`video_recording.py`、`street_view_capture.py`、`convert_videos_to_mp4.py` | **部分完成**：錄影與 pitch/roll CSV 已有；偵測結果與 track 輸出還沒寫進紀錄 |
+| M0 擷取與紀錄 | 影像、時間戳、IMU、每幀輸出 | [fcw_logger.py](../deploy/openmv_n6/fcw_logger.py)（板上每幀紀錄）；[code/M0](../code/M0/)：`check_log_replay.py`、`video_recording.py`、`street_view_capture.py`、`convert_videos_to_mp4.py` | **程式完成，待板上驗收**：每幀紀錄與桌機回放檢查已完成，還沒在 N6 上實錄 |
 | M1 偵測 | YOLOv8 六類 + Soft-NMS | [my_model_02_n6.py](../deploy/openmv_n6/my_model_02_n6.py)（`YoloV8PixelBoxes`），說明見 [code/M1](../code/M1/) | **已完成**：沿用，本文件不改 |
 | M2 Tracker | 跨幀配對、ID、生命週期 | 同上（`TrackManager`）；測試在 [code/M2](../code/M2/) | **需修改**：目前是 SORT 加上類別 gating；要改成兩段配對與類別群組，並加入 M3 補償 |
 | M3 自車運動 | 由 IMU 算出 pitch/yaw 造成的畫面位移與地平線 | [code/M3](../code/M3/)：`rotate_video_about_center.py` | **未開始**：只有離線、固定角度的 roll 校正，IMU 補償還沒做 |
@@ -212,19 +212,26 @@ M7 回放與評估：讀取 M0 的每幀紀錄，跑同一份 TrackManager / TTC
 
 **目的：** 讓桌機能完全重現板上的偵測結果，並為評估提供時間對齊的資料。
 
-**每幀紀錄（每段影片一組 CSV）：**
+**程式：** 板上 [fcw_logger.py](../deploy/openmv_n6/fcw_logger.py)，桌機驗收 [check_log_replay.py](../code/M0/check_log_replay.py)。用法見 [code/M0](../code/M0/README.md)。
+
+**每幀紀錄（每次上電一個 `fcw_trip_NNN/`，每段影片一組 CSV）：**
 
 | 檔案 | 欄位 |
 |---|---|
-| `*_frames.csv` | `frame, t_ms, pitch_deg, roll_deg, gyro_x_dps, gyro_y_dps, gyro_z_dps, stage_ms_snapshot, stage_ms_model, stage_ms_track, stage_ms_draw` |
+| `meta.json` | 模型路徑、`input_shape`／`output_shape`、模型 ROI、畫面尺寸、JPEG 品質、tracker 參數、是否讀得到角速度與加速度 |
+| `road_NNNN.mjpeg` | 畫框之前的原始畫面 |
+| `*_frames.csv` | `frame, t_ms, pitch_deg, roll_deg, gyro_x_dps, gyro_y_dps, gyro_z_dps, acc_x_mg, acc_y_mg, acc_z_mg, stage_ms_snapshot, stage_ms_record, stage_ms_model, stage_ms_track, stage_ms_draw` |
 | `*_detections.csv` | `frame, class_id, score, x, y, w, h`（Soft-NMS 之後、tracker 之前） |
-| `*_tracks.csv` | 見第 6.2 節 |
+| `*_tracks.csv` | 第 6.2 節中 M2 已有的欄位：`frame, t_ms, track_id, class_id, confirmed, matched, kf_x, kf_y, kf_w, kf_h, det_x, det_y, det_w, det_h, det_score`。每幀寫入所有 track（含未確認的）；`det_*` 只在這一幀有配到偵測時才填。M4–M6 完成後再往後加欄位 |
 
-- `t_ms` 使用 snapshot 完成的時間（和目前 tracker 計算 dt 的方式一致）。
-- 如果 `imu` 模組讀不到角速度，`gyro_*` 欄位留空。
-- 寫 SD 卡要批次寫入，不要每幀 flush（目前錄影腳本每 10 秒 sync 一次）。
+- `frame` 是該段 MJPEG 裡的幀編號（從 0 開始）。`t_ms` 是 snapshot 完成的時間，從這次上電開始算，換段時繼續累加。
+- Tracker 換段時不重設，而且 dt 直接由紀錄的 `t_ms` 相減得到，所以桌機回放用的 dt 和板上完全相同。回放要從第一段依序跑。
+- `gyro_*` 是 `imu.angular_rate_mdps()` 換算成 °/s，`acc_*` 是 `imu.acceleration_mg()`。兩者都是 IMU 晶片本身的軸向，韌體只有把 pitch/roll 轉到相機座標。讀不到時欄位留空。加速度可以用來判斷煞車時 pitch 是否可信（5.4 節）。
+- `stage_ms_record` 包含讀 IMU 和寫 MJPEG。
+- 寫 SD 卡是批次的：每 10 秒 flush 一次。每幀依序寫 detections → tracks → frames，flush 也是同樣順序，所以只要某幀出現在 `*_frames.csv`，它的偵測和 track 也已經寫進卡片。斷電時，回放只處理 `*_frames.csv` 裡有的幀。
+- Tracker 排序偵測框時，分數相同就依輸入順序排。int8 模型的分數常常相同，而 MicroPython 的排序不穩定，沒有這條規則的話，板上和桌機處理偵測框的順序可能不同。
 
-**驗收：** 用桌機讀 `*_detections.csv` 跑 `TrackManager`，輸出要和板上的 `*_tracks.csv` 一致（浮點誤差以內）。
+**驗收：** `python code/M0/check_log_replay.py <fcw_trip 資料夾>` 對板上的紀錄回報 PASS：track id、類別、confirmed、matched 完全一致，偵測框與分數完全一致，Kalman 框誤差 ≤ 0.05 px（板上用 float32 計算）。
 
 ### 5.2 M1 偵測（沿用）
 
@@ -298,6 +305,7 @@ CIPV 可以保留比較久，但依 D4，只有預測的幀不能升級警示。
 2. **動態 pitch**：`Δθ = pitch(t) − pitch_ref`，地平線 `horizon_top(t) = horizon_top_ref − f · tan(Δθ)`。
    - 目前錄影腳本的定義是 pitch 向下為正。相機向下傾時，遠方景物在畫面上會往上移，所以上式是減號。**請在第一次實驗時用一個固定目標確認方向。**
 3. **加減速的干擾**：加速度計算出的 pitch 在煞車時會偏掉。如果能讀到角速度，就用互補濾波：短時間用角速度積分，長時間用加速度計拉回。
+   - OpenMV 韌體原始碼（`modules/py_imu.c`）有 `imu.angular_rate_mdps()`，回傳晶片 x、y、z 軸的角速度，單位是 mdps（量程 ±2000 °/s，取樣率 52 Hz）。這個值沒有像 pitch/roll 一樣轉到相機座標，哪一軸對應相機的 pitch、yaw 要用實驗確認。M0 的 `fcw_logger.py` 已經把它記錄成 `gyro_*_dps`，還需要在板上確認讀得到。
 4. **Yaw**：如果能讀到 z 軸角速度，就用它算水平位移給 M2，並在轉彎時標記 `turning`，讓 M5 放寬或暫停走廊判斷。
 5. **沒有可信的 pitch 時**：M4 只用尺度法，距離只用來排序遠近，不算 Ż。
 
@@ -487,12 +495,12 @@ in_path, is_cipv, warn_level
 
 ### M0 基礎量測（前置作業）
 
-- [ ] 在 N6 上執行 `my_model_02_n6.py`，記錄 `StageMs` 和總 FPS。完成定義：有一段 ≥ 1 分鐘的實測數據，寫進第 3.6 節。
+- [ ] 在 N6 上執行 `my_model_02_n6.py`，記錄 `StageMs` 和總 FPS。完成定義：有一段 ≥ 1 分鐘的實測數據，寫進第 3.6 節。（可以直接用 `fcw_logger.py` 錄一段，`check_log_replay.py` 會印出每段的 FPS 和各階段耗時，同時從 `meta.json` 確認模型的實際輸入尺寸）
 - [ ] 靜態 pitch：車輛停在平坦路面且靜止時，連續讀取 `imu.pitch()`，確認穩定值與角度方向。完成定義：`pitch_ref` 寫進第 3.1 節。
 - [ ] 相機高度：量測地面到鏡頭中心的垂直高度，確認先前約 78 cm 的估計（擬合推估為 0.8–1.05 m）。完成定義：實測值寫進第 3.1 節。
 - [ ] 地面標定點：從相機正下方往前量出 2、3、5、8、10、15、20 m，在固定拍攝設定下記錄每個標記在原始畫面中的 y 座標。完成定義：用 [code/M4](../code/M4/) 的擬合程式更新距離模型，可信範圍延伸到 20 m。
-- [ ] 確認 N6 的 `imu` 模組能不能讀到角速度，記下 API 名稱與單位。完成定義：寫進第 5.4 節。
-- [ ] 實作 M0 每幀紀錄（`*_frames.csv`、`*_detections.csv`）。完成定義：桌機回放結果和板上一致。
+- [ ] 確認 N6 的 `imu` 模組能不能讀到角速度，記下 API 名稱與單位。完成定義：寫進第 5.4 節。（韌體原始碼有 `imu.angular_rate_mdps()`，已寫進 5.4 節；還要在板上確認，`fcw_logger.py` 啟動時會印出 `IMU gyro: True/False`）
+- [ ] 實作 M0 每幀紀錄（`*_frames.csv`、`*_detections.csv`）。完成定義：桌機回放結果和板上一致。（程式已完成：[fcw_logger.py](../deploy/openmv_n6/fcw_logger.py)、[check_log_replay.py](../code/M0/check_log_replay.py)，桌機單元測試通過；待板上錄一段並回報 PASS）
 - [ ] 錄資料集 A（靜態）。完成定義：算出 `σ_ℓ` 與 `σ_y`，更新 5.5 節的 R。
 
 ### M1 最小可行 FCW（P0）

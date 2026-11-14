@@ -4,7 +4,7 @@
 
 | 資料夾 | 模組 | 目前的程式 | 現況 |
 |---|---|---|---|
-| [M0](M0/) | 擷取與紀錄 | 板上錄影（含 IMU）、板上拍照、影片轉檔 | 部分完成 |
+| [M0](M0/) | 擷取與紀錄 | 每幀紀錄（錄影 + IMU + 偵測 + track）與桌機回放檢查、純錄影、板上拍照、影片轉檔 | 程式完成，待板上驗收 |
 | [M1](M1/) | 偵測 | 實作在 [deploy/openmv_n6/my_model_02_n6.py](../deploy/openmv_n6/my_model_02_n6.py) | 已完成 |
 | [M2](M2/) | Tracker | `TrackManager` 單元測試，本體在 deploy 腳本 | 需修改 |
 | [M3](M3/) | 自車運動 | 影片 roll 校正 | IMU 補償未開始 |
@@ -16,10 +16,11 @@
 ## 使用方式
 
 - **桌機程式**：在 repo 根目錄執行，例如 `python code/M7/compare_kf_video.py --help`。程式會用 `Path(__file__).parents[2]` 找到 repo 根目錄，所以從其他目錄執行也可以。
-- **板上程式**（M0 的 `video_recording.py`、`street_view_capture.py`）：用 OpenMV IDE 執行，或複製到 microSD 根目錄並改名為 `main.py`。
+- **板上程式**（M0 的 `video_recording.py`、`street_view_capture.py`）：用 OpenMV IDE 執行，或複製到 microSD 根目錄並改名為 `main.py`。每幀紀錄的 [deploy/openmv_n6/fcw_logger.py](../deploy/openmv_n6/fcw_logger.py) 會 import 部署腳本，所以要和 `my_model_02_n6.py` 一起複製到 microSD 根目錄（見 [M0](M0/README.md)）。
 - **單元測試**：
 
   ```bash
+  python -B -m unittest discover -s code/M0 -p "test_*.py" -v
   python -B -m unittest discover -s code/M2 -p test_kalman_tracking.py -v
   ```
 
