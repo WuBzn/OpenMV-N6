@@ -13,3 +13,6 @@ __pycache__/
 *.avi
 *.mkv
 *.mjpeg
+
+# Node.js dependencies (installed locally, never committed)
+node_modules/
