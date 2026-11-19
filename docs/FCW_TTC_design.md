@@ -93,14 +93,14 @@ M7 回放與評估：讀取 M0 的每幀紀錄，跑同一份 TrackManager / TTC
 
 | 模組 | 責任 | 程式位置 | 現況 |
 |---|---|---|---|
-| M0 擷取與紀錄 | 影像、時間戳、IMU、幀數／FPS、每幀輸出 | [code/M0 Recording](../code/M0%20Recording/)：`m0_recorder.py`（板上）；回放檢查在 [code/M7](../code/M7/)：`check_log_replay.py` | **程式完成，待板上驗收**：每幀紀錄與桌機回放檢查已完成，還沒在 N6 上實錄 |
-| M1 偵測 | YOLOv8 六類 + Soft-NMS | [yolo_tracker.py](../deploy/openmv_n6/yolo_tracker.py)（`YoloV8PixelBoxes`），說明見 [code/M1 Detection](../code/M1%20Detection/) | **已完成**：沿用，本文件不改 |
-| M2 Tracker | 跨幀配對、ID、生命週期 | 同上（`TrackManager`）；測試在 [code/M2](../code/M2/) | **需修改**：目前是 SORT 加上類別 gating；要改成兩段配對與類別群組，並加入 M3 補償 |
-| M3 自車運動 | 由 IMU 算出 pitch/yaw 造成的畫面位移與地平線 | [code/M3](../code/M3/)：`rotate_video_about_center.py` | **未開始**：只有離線、固定角度的 roll 校正，IMU 補償還沒做 |
-| M4 TTC 估計 | 尺度法 + 距離法 | [code/M4](../code/M4/)：距離標定擬合、`render_tracker_zones_speed.py`（`CausalGroundMotion`） | **部分完成**：距離換算已有；現有的相對速度延遲 1–2 秒，只能用來顯示。尺度法還沒做 |
-| M5 CIPV 選擇 | 判斷誰在自車路徑上、誰最近 | [code/M5](../code/M5/)：`render_road_zones.py`（手動畫的區域，只用於顯示） | **未開始** |
-| M6 警示邏輯 | 門檻、持續時間、遲滯 | [code/M6](../code/M6/)（目前只有 README） | **未開始** |
-| M7 回放與評估 | 用桌機重現板上結果、計算指標 | [code/M7](../code/M7/)：`compare_kf_video.py`、`compare_assignment_video.py`、`render_n6_tracker_videos.py`、`replay_n6_mjpeg.py` | **部分完成**：目前是 `.pt` 模型的回放，還沒有 N6 偵測結果的回放與 FCW 指標 |
+| M0 擷取與紀錄 | 影像、時間戳、IMU、幀數／FPS、每幀輸出 | [code/M0 Recording](../code/M0%20Recording/)：`m0_recorder.py`（板上，只錄影）；回放 [code/M7 Replay](../code/M7%20Replay/)：`m0_recorder_replay.py` | **程式完成，待板上實錄** |
+| M1 偵測 | YOLOv8 六類 + Soft-NMS | [code/M1 Detection](../code/M1%20Detection/)：`m1_recorder_192.py`、`m1_recorder_256.py`（板上，錄影 + 偵測）；回放 `m1_recorder_replay.py` | **已完成**：兩版都已上路實測（2026-11-19） |
+| M2 Tracker | 跨幀配對、ID、生命週期 | [code/M2 Tracking](../code/M2%20Tracking/)：`m2_tracker_192.py`、`m2_tracker_256.py`（板上，錄影 + 偵測 + tracker）；回放與板上比對 `m2_tracker_replay.py` | **待板上實測**：SORT + 類別群組（二輪、四輪同一群）；兩段配對與 M3 補償之後再做 |
+| M3 自車運動 | 由 IMU 算出 pitch/yaw 造成的畫面位移與地平線 | [code/M3](../code/M3%20IMU/)：`rotate_video_about_center.py` | **未開始**：只有離線、固定角度的 roll 校正，IMU 補償還沒做 |
+| M4 TTC 估計 | 尺度法 + 距離法 | [code/M4](../code/M4%20TTC/)：距離標定擬合、`render_tracker_zones_speed.py`（`CausalGroundMotion`） | **部分完成**：距離換算已有；現有的相對速度延遲 1–2 秒，只能用來顯示。尺度法還沒做 |
+| M5 CIPV 選擇 | 判斷誰在自車路徑上、誰最近 | [code/M5](../code/M5%20CIPV/)：`render_road_zones.py`（手動畫的區域，只用於顯示） | **未開始** |
+| M6 警示邏輯 | 門檻、持續時間、遲滯 | [code/M6](../code/M6%20Warning/)（目前只有 README） | **未開始** |
+| M7 回放與評估 | 用桌機重現板上結果、計算指標 | [code/M7 Replay](../code/M7%20Replay/)：每個板上程式一個回放程式（`m0_recorder_replay.py`、`m1_recorder_replay.py`、`m2_tracker_replay.py`） | **部分完成**：板上紀錄的回放已完成，還沒有 FCW 指標 |
 
 各資料夾的程式說明見 [code/README.md](../code/README.md)。先前放在 `analysis/` 的分析筆記與結果（tracker 筆記、state estimator README、比較影片的 CSV 與摘要等）已從工作目錄移除，需要時可從 commit `801fa9e` 取回。
 
@@ -112,7 +112,7 @@ M7 回放與評估：讀取 M0 的每幀紀錄，跑同一份 TrackManager / TTC
 
 ### 3.1 相機與幾何（來自 road_0002 標定）
 
-資料來源：`analysis/camera_calibration/road_0002_distance_fit.json`，由 [code/M4/fit_road_0002_distance.py](../code/M4/fit_road_0002_distance.py) 產生。這個檔案已從工作目錄移除，可以從 commit `801fa9e` 取回，或重新執行擬合程式產生。
+資料來源：`analysis/camera_calibration/road_0002_distance_fit.json`，由 [code/M4/fit_road_0002_distance.py](../code/M4%20TTC/fit_road_0002_distance.py) 產生。這個檔案已從工作目錄移除，可以從 commit `801fa9e` 取回，或重新執行擬合程式產生。
 
 | 量 | 數值 | 可信度 |
 |---|---|---|
@@ -197,7 +197,7 @@ M7 回放與評估：讀取 M0 的每幀紀錄，跑同一份 TrackManager / TTC
 |---|---|---|---|
 | D1 | Tracker 用 SORT 骨架 + ByteTrack 兩段配對，不用 DeepSORT | N6 算力有限，每個框多跑一次 ReID 網路會直接降低 FPS；前車在畫面上位置穩定，很少跟同類物體交錯；公開的 ReID 模型多半是針對行人訓練的 | 評估顯示 CIPV 的 ID 中斷主要來自擁擠機車群的交錯時 |
 | D2 | TTC 以尺度法為主，距離法為輔 | 尺度法不需要距離標定，也不受 pitch 影響（3.4、3.5 節） | 距離標定延伸到 30 m，且 pitch 補償驗證有效時，可以改成兩者融合 |
-| D3 | 配對時用類別群組 | YOLO 常在 car/bus/truck 之間跳類別；目前只配同一類別（[yolo_tracker.py:305](../deploy/openmv_n6/yolo_tracker.py)），一跳類別 track 就斷 | — |
+| D3 | 配對時用類別群組 | YOLO 常在 car/bus/truck 之間跳類別，機車也會在遠處被判成 bicycle、近處被判成 car；只配同一類別的話，一跳類別 track 就斷。已實作：二輪、四輪同一群（VEHICLE），person 自成一群 | — |
 | D4 | 只有「有量測」的幀可以升級警示 | 純預測的框會隨時間偏離；拿它升級警示容易誤報 | — |
 | D5 | CIPV 用世界座標走廊判斷 | 手畫的影像區域在換車道、轉彎時會偏；有距離就能算出橫向距離 X | 距離不可信的遠處，暫時退回影像走廊 |
 | D6 | 板上和桌機用同一份程式碼 | 目前 `TrackManager` 已經這樣做；FCW 的新模組也要遵守，評估結果才能代表板上行為 | — |
@@ -212,9 +212,9 @@ M7 回放與評估：讀取 M0 的每幀紀錄，跑同一份 TrackManager / TTC
 
 **目的：** 讓桌機能完全重現板上的偵測結果，並為評估提供時間對齊的資料。
 
-**程式：** 板上 [m0_recorder.py](../code/M0%20Recording/m0_recorder.py)，桌機驗收 [check_log_replay.py](../code/M7/check_log_replay.py)。用法見 [code/M0 Recording](../code/M0%20Recording/README.md)。`RUN_MODEL = True` 時同一個迴圈也跑 M1 偵測和 M2 tracker，並記錄它們的輸出；`False` 時只錄影和 IMU，不需要模型檔。
+**程式：** 每個階段的板上程式都會錄影和記錄，後一個階段多記錄自己的輸出：[m0_recorder.py](../code/M0%20Recording/m0_recorder.py)（只錄影、時間、IMU）、[m1_recorder_*.py](../code/M1%20Detection/)（加上 `*_detections.csv`、`*_imu.csv`）、[m2_tracker_*.py](../code/M2%20Tracking/)（再加上 `*_tracks.csv`）。下表是 M2 的完整格式。桌機回放在 [code/M7 Replay](../code/M7%20Replay/README.md)。
 
-**每幀紀錄（每次上電一個 `fcw_trip_NNN/`，每段影片一組 CSV）：**
+**每幀紀錄（每次上電一個 `<程式名>_trip_NN/`，例如 `m2_tracker_256_trip_01/`；每段影片一組 CSV）：**
 
 | 檔案 | 欄位 |
 |---|---|
@@ -233,7 +233,7 @@ M7 回放與評估：讀取 M0 的每幀紀錄，跑同一份 TrackManager / TTC
 - 寫 SD 卡是批次的：每 10 秒 flush 一次。每幀依序寫 detections → tracks → imu → frames，flush 也是同樣順序，所以只要某幀出現在 `*_frames.csv`，它的偵測、track 和 IMU 紀錄也已經寫進卡片。斷電時，回放只處理 `*_frames.csv` 裡有的幀。
 - Tracker 排序偵測框時，分數相同就依輸入順序排。int8 模型的分數常常相同，而 MicroPython 的排序不穩定，沒有這條規則的話，板上和桌機處理偵測框的順序可能不同。
 
-**驗收：** `python code/M7/check_log_replay.py <fcw_trip 資料夾>` 對板上的紀錄回報 PASS：track id、類別、confirmed、matched 完全一致，偵測框與分數完全一致，Kalman 框誤差 ≤ 0.05 px（板上用 float32 計算）。
+**驗收：** `python "code/M7 Replay/m2_tracker_replay.py" <m2_tracker_*_trip 資料夾>` 對板上的紀錄回報 PASS：track id、類別、confirmed、matched 完全一致，偵測框與分數完全一致，Kalman 框誤差 ≤ 0.05 px（板上用 float32 計算）。
 
 ### 5.2 M1 偵測（沿用）
 
@@ -296,7 +296,7 @@ CIPV 可以保留比較久，但依 D4，只有預測的幀不能升級警示。
 **驗收：**
 - 在評估片段上，CIPV 的 ID 中斷次數比目前版本少（目標值在取得基準後再訂）。
 - 新目標從出現到確認 ≤ 0.3 s。
-- [test_kalman_tracking.py](../code/M2/test_kalman_tracking.py) 的既有測試全部通過，並新增兩段配對和類別群組的測試。
+- [test_kalman_tracking.py](../code/M2%20Tracking/test_kalman_tracking.py) 全部通過（類別群組的測試已加入），並新增兩段配對的測試。
 
 ### 5.4 M3 自車運動
 
@@ -388,7 +388,7 @@ CIPV 可以保留比較久，但依 D4，只有預測的幀不能升級警示。
 | 條件 | 判斷方式 |
 |---|---|
 | 距離有效 | `|X| ≤ EGO_HALF_WIDTH_M + MARGIN_M`，暫定 0.9 m + 0.3 m |
-| 距離無效（太遠或被切到） | 退回影像走廊：框底中點落在目前手動畫的走廊射線之間（[render_road_zones.py](../code/M5/render_road_zones.py) 的幾何） |
+| 距離無效（太遠或被切到） | 退回影像走廊：框底中點落在目前手動畫的走廊射線之間（[render_road_zones.py](../code/M5%20CIPV/render_road_zones.py) 的幾何） |
 | 轉彎中（M3 `turning`） | 走廊依 yaw 方向偏移，或暫停新的 CIPV 切換（第 3 階段實作） |
 
 **排序：** 距離有效時按 Z 排序，否則按接地點 `y_top` 排序（越下面越近）。
@@ -456,7 +456,7 @@ CIPV 可以保留比較久，但依 D4，只有預測的幀不能升級警示。
 #### 工具
 
 - **N6 紀錄回放腳本**：讀取 M0 的 CSV → 跑 `TrackManager` + M4/M5/M6 → 輸出 CSV 與疊圖影片（CIPV 標示、TTC、警示等級）。
-- **單元測試**：擴充 [test_kalman_tracking.py](../code/M2/test_kalman_tracking.py)，加入尺度濾波器、兩段配對、類別群組、CIPV 遲滯、警示遲滯的測試。
+- **單元測試**：擴充 [test_kalman_tracking.py](../code/M2%20Tracking/test_kalman_tracking.py)，加入尺度濾波器、兩段配對、類別群組、CIPV 遲滯、警示遲滯的測試。
 
 ---
 
@@ -489,7 +489,7 @@ in_path, is_cipv, warn_level
 
 ### 6.3 參數集中管理
 
-所有參數集中在 [yolo_tracker.py](../deploy/openmv_n6/yolo_tracker.py) 最上方的常數區，或之後拆出的 `fcw_config.py`。每個參數都要註明單位和狀態（暫定／已校正），並在本文件第 5 節更新數值與資料來源。
+所有參數集中在各板上程式（例如 [m2_tracker_256.py](../code/M2%20Tracking/m2_tracker_256.py)）最上方的常數區，或之後拆出的 `fcw_config.py`。每個參數都要註明單位和狀態（暫定／已校正），並在本文件第 5 節更新數值與資料來源。
 
 ---
 
@@ -499,12 +499,12 @@ in_path, is_cipv, warn_level
 
 ### M0 基礎量測（前置作業）
 
-- [ ] 在 N6 上執行 `yolo_tracker.py`，記錄 `StageMs` 和總 FPS。完成定義：有一段 ≥ 1 分鐘的實測數據，寫進第 3.6 節。（可以直接用 `m0_recorder.py` 錄一段，`clips.csv` 有每段的幀數和 FPS，`check_log_replay.py` 會印出各階段耗時，同時從 `meta.json` 確認模型的實際輸入尺寸）
+- [ ] 在 N6 上執行 `m2_tracker_256.py`，記錄 `StageMs` 和總 FPS。完成定義：有一段 ≥ 1 分鐘的實測數據，寫進第 3.6 節。（`clips.csv` 有每段的幀數和 FPS，`m2_tracker_replay.py` 會印出各階段耗時；M1 的 256 版實測約 7–8 fps，其中錄影約 70 ms、模型約 30 ms）
 - [ ] 靜態 pitch：車輛停在平坦路面且靜止時，連續讀取 `imu.pitch()`，確認穩定值與角度方向。完成定義：`pitch_ref` 寫進第 3.1 節。
 - [ ] 相機高度：量測地面到鏡頭中心的垂直高度，確認先前約 78 cm 的估計（擬合推估為 0.8–1.05 m）。完成定義：實測值寫進第 3.1 節。
-- [ ] 地面標定點：從相機正下方往前量出 2、3、5、8、10、15、20 m，在固定拍攝設定下記錄每個標記在原始畫面中的 y 座標。完成定義：用 [code/M4](../code/M4/) 的擬合程式更新距離模型，可信範圍延伸到 20 m。
-- [ ] 確認 N6 的 `imu` 模組能不能讀到角速度，記下 API 名稱與單位。完成定義：寫進第 5.4 節。（韌體原始碼有 `imu.angular_rate_mdps()`，已寫進 5.4 節；還要在板上確認，`m0_recorder.py` 啟動時會印出 `IMU gyro: True/False`）
-- [ ] 實作 M0 每幀紀錄（`*_frames.csv`、`*_detections.csv`）。完成定義：桌機回放結果和板上一致。（程式已完成：[m0_recorder.py](../code/M0%20Recording/m0_recorder.py)、[check_log_replay.py](../code/M7/check_log_replay.py)，桌機單元測試通過；待板上錄一段並回報 PASS）
+- [ ] 地面標定點：從相機正下方往前量出 2、3、5、8、10、15、20 m，在固定拍攝設定下記錄每個標記在原始畫面中的 y 座標。完成定義：用 [code/M4](../code/M4%20TTC/) 的擬合程式更新距離模型，可信範圍延伸到 20 m。
+- [ ] 確認 N6 的 `imu` 模組能不能讀到角速度，記下 API 名稱與單位。完成定義：寫進第 5.4 節。（韌體原始碼有 `imu.angular_rate_mdps()`，已寫進 5.4 節；還要在板上確認，每個錄影程式啟動時都會印出 `IMU gyro: True/False`）
+- [ ] 每幀紀錄與回放。完成定義：桌機回放結果和板上一致。（程式已完成：M0–M2 的板上程式和 M7 的對應回放；待用 `m2_tracker_*.py` 在板上錄一段，`m2_tracker_replay.py` 回報 PASS）
 - [ ] 錄資料集 A（靜態）。完成定義：算出 `σ_ℓ` 與 `σ_y`，更新 5.5 節的 R。
 
 ### M1 最小可行 FCW（P0）
@@ -566,6 +566,6 @@ in_path, is_cipv, warn_level
 
 **專案內部**
 - [code/README.md](../code/README.md)：M0–M7 各模組的程式與說明
-- [deploy/openmv_n6/yolo_tracker.py](../deploy/openmv_n6/yolo_tracker.py)：目前的偵測與 tracker 實作與參數
-- [code/M4/fit_road_0002_distance.py](../code/M4/fit_road_0002_distance.py)：距離標定擬合
+- [code/M2 Tracking/m2_tracker_256.py](../code/M2%20Tracking/m2_tracker_256.py)：目前的偵測與 tracker 實作與參數
+- [code/M4/fit_road_0002_distance.py](../code/M4%20TTC/fit_road_0002_distance.py)：距離標定擬合
 - 先前的分析筆記與結果（`analysis/`，包括 tracker 筆記、state estimator README、標定輸出）已從工作目錄移除，可從 commit `801fa9e` 取回

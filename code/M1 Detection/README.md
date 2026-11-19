@@ -1,19 +1,45 @@
 # M1 偵測
 
-**責任：** YOLOv8 六類偵測（bicycle、bus、car、motorcycle、person、truck）加上 Soft-NMS，輸出每個框的 `(class, score, box)`。設計文件：[5.2 節](../../docs/FCW_TTC_design.md#52-m1-偵測沿用)。
+**責任：** YOLOv8 六類偵測（bicycle、bus、car、motorcycle、person、truck）加上 Soft-NMS，輸出每個框的 `(class, score, box)`，同時做 M0 的錄影和紀錄。設計文件：[5.2 節](../../docs/FCW_TTC_design.md#52-m1-偵測沿用)。
 
-## 程式位置
+| 檔案 | 在哪裡執行 | 模型（ROMFS） |
+|---|---|---|
+| [m1_recorder_192.py](m1_recorder_192.py) | N6 | `/rom/yolo_model_192x192.bin`：畫面縮小 3.33 倍，上下補黑邊 |
+| [m1_recorder_256.py](m1_recorder_256.py) | N6 | `/rom/yolo_model_256x160.bin`：畫面縮小 2.5 倍，不補黑邊（v2 匯出，見 [export_256x160](../../training/model_02_256/export_256x160/README.md)） |
 
-這個資料夾沒有程式。偵測的實作在部署腳本裡，跟模型檔放在一起：
+兩個檔案只差在模型。模型檔在 [deploy/openmv_n6/](../../deploy/openmv_n6/)，兩個模型的輸出都是 float `[1, 10, N]`，框是模型輸入的像素座標（192 版 N = 756，256 版 N = 840）。預過濾門檻 0.3，Soft-NMS 門檻 0.1。
+
+回放：[M7 Replay/m1_recorder_replay.py](../M7%20Replay/m1_recorder_replay.py)。
+
+## 部署
+
+1. 用 OpenMV IDE 的 Tools → ROM File System → Edit ROMFS on OpenMV Cam，把模型加進 ROMFS，檔名不要改。
+2. 打開錄影程式，先按停止，再用 Tools → Save open script to OpenMV Cam (as main.py) 存成 `main.py`，然後重開板子。從 IDE 直接執行時，每 30 幀會印出 FPS、偵測框數、`MaxScore` 和各階段耗時。
+3. 停車後按 SW 鍵，等紅燈熄滅再斷電。
+4. 把 `m1_recorder_192_trip_NN/` 或 `m1_recorder_256_trip_NN/` 複製到電腦，在 repo 根目錄執行：
+
+   ```bash
+   python "code/M7 Replay/m1_recorder_replay.py" path/to/m1_recorder_256_trip_01
+   ```
+
+   會印出每段的 FPS、各階段耗時、IMU 頻率、偵測框數和 `model_max_score`，並把板上的框畫回影片（`render/road_NNNN_boxes.mp4`）。模型跑了 300 幀以上卻沒有任何框時判定 `FAIL`。
+
+## 輸出
+
+M0 的檔案（`meta.json` 多了模型和門檻），再加上：
 
 | 檔案 | 內容 |
 |---|---|
-| [deploy/openmv_n6/yolo_tracker.py](../../deploy/openmv_n6/yolo_tracker.py) | `YoloV8PixelBoxes`（解碼 + Soft-NMS）、`main()` 的擷取與推論迴圈 |
-| [deploy/openmv_n6/yolo_model_256x160.bin](../../deploy/openmv_n6/yolo_model_256x160.bin) | N6 NPU 模型，輸入寬 256、高 160（int8），640×400 的畫面等比例縮小 2.5 倍、不用補黑邊。這是 2026-11-19 重新匯出的 v2：照 192 版的方式量化，class 合併維持 int8，避開第一版分數被截在 0.5 的問題；activation 只用 AXISRAM5，float 輸出放在可重定位的 hyperRAM。**還沒在板上測試**。原因、匯出方式和驗證結果見 [export_256x160](../../training/model_02_256/export_256x160/README.md) |
-| [deploy/openmv_n6/yolo_model_192x192.bin](../../deploy/openmv_n6/yolo_model_192x192.bin) | 192×192 的 N6 模型（原名 `my_model_02_n6.bin`），2026-11-09 上路確認在板上可以偵測。畫面縮小 3.33 倍、上下補黑邊 |
+| `road_NNNN_frames.csv` | M0 的欄位，再加上 `stage_ms_model`、`stage_ms_draw`、`stage_ms_imu_poll`（`stage_ms_track` 留空）和 `model_max_score`（門檻和 NMS 之前的最高類別分數） |
+| `road_NNNN_imu.csv` | 每次讀 IMU 一列：每幀自己那一次，加上各階段之間多讀的（最多約 50 Hz） |
+| `road_NNNN_detections.csv` | Soft-NMS 之後的框：`frame, class_id, score, x, y, w, h`（640×400 畫面像素） |
 
-桌機回放使用的 `.pt` 模型在 `training/model_02_256/my_model.pt`。
+## 實測（2026-11-19 上路）
 
-## 現況
+| | 192 版 | 256 版 |
+|---|---|---|
+| FPS | 7–10，卡在錄影 | 約 7–8；每幀錄影約 70 ms、模型約 30 ms |
+| 偵測 | 板上偵測得到，但比桌機 `.pt` 少約 1/3 | 和桌機 ONNX + Soft-NMS 相當 |
+| 已知問題 | 縮小比較多，機車常被判成 bicycle | 近距離機車會被判成 car；前車靠近時框會往上跳 |
 
-已完成，FCW 第一版沿用不改。預過濾門檻是 0.3，讓低分框也能進到 tracker。
+紀錄在 `videos/openmv_n6/1119_m0_recorder_192/`、`1119_m0_recorder_256/`（錄的時候程式還叫 `m0_recorder_192/256`）。

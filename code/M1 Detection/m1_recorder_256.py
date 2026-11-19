@@ -1,18 +1,12 @@
-"""M0 recorder with the 256x160 YOLO model: video, time, frame index, IMU, boxes.
+"""M1 recorder with the 256x160 YOLO model: video, time, frame index, IMU, boxes.
 
-Same as m0_recorder_192.py (one file, no tracker, same logs), with the
-256x160 model. OpenMV IDE can save it as main.py (Tools -> Save open script
-to OpenMV Cam (as main.py)) to record on power-up.
+One file, no tracker. It needs only the firmware and yolo_model_256x160.bin in
+ROMFS (MODEL_PATH), so OpenMV IDE can save it as main.py
+(Tools -> Save open script to OpenMV Cam (as main.py)) to record on power-up.
+m1_recorder_192.py and m1_recorder_256.py differ only in the model.
 
-Model: install yolo_model_256x160.bin in ROMFS (the first of MODEL_PATHS);
-it then runs in place from flash. The copy in /sdcard/model/ is the backup.
-Before recording, the model runs once on the first camera frame. If the
-ROMFS model is missing, fails to load or outputs NaN (the first 256x160
-export did, from ROMFS only), the card copy is used. Both run on the NPU.
-meta.json records the model used ("model") and the check ("model_check").
-
-Each power-up creates /sdcard/fcw_trip_NNN/ in the same format as
-m0_recorder.py, without *_tracks.csv:
+Each power-up creates /sdcard/m1_recorder_256_trip_NN/ (the M2 format
+without *_tracks.csv):
 
   meta.json                 model, input/output shape, thresholds, labels,
                             frame size, IMU capabilities, firmware
@@ -33,8 +27,7 @@ threshold, or nan when the model output had NaN.
 
 Press the SW button to stop and close the files before removing power.
 On the desktop:
-  python code/M7/render_trip_video.py <fcw_trip folder>   video with the boxes
-  python code/M7/check_log_replay.py <fcw_trip folder>    FPS, IMU, detections
+  python "code/M7 Replay/m1_recorder_replay.py" <trip folder>   summary, boxes on video
 """
 
 import json
@@ -52,10 +45,8 @@ except AttributeError:  # NumPy 2 removed np.float.
 
 
 SD_DIR = "/sdcard"
-TRIP_PREFIX = "fcw_trip_"
-# Tried in order at start; the first that loads and gives no NaN is used.
-MODEL_PATHS = ("/rom/yolo_model_256x160.bin",           # ROMFS, runs in place
-               "/sdcard/model/yolo_model_256x160.bin")  # backup copy on the card
+TRIP_PREFIX = "m1_recorder_256_trip_"  # m1_recorder_256_trip_01, ...
+MODEL_PATH = "/rom/yolo_model_256x160.bin"
 LABELS = ("bicycle", "bus", "car", "motorcycle", "person", "truck")
 COLORS = (
     (255, 0, 0), (255, 128, 0), (0, 255, 255),
@@ -72,7 +63,7 @@ DRAW_BOXES = True    # IDE preview only (the MJPEG is saved before drawing).
 # The IMU outputs a new sample about every 19 ms (52 Hz).
 IMU_MIN_INTERVAL_MS = 20
 
-# Same columns as m0_recorder.py, so code/M7 reads both; "track" stays blank.
+# Same columns as m2_tracker_*.py; "track" stays blank.
 STAGES = ("snapshot", "record", "model", "track", "draw", "imu_poll")
 S_SNAPSHOT, S_RECORD, S_MODEL, S_TRACK, S_DRAW, S_IMU_POLL = range(len(STAGES))
 IMU_COLUMNS = (
@@ -172,7 +163,7 @@ def draw_boxes(image, detections, draw_predictions):
     draw_predictions(image, boxes, labels, colors, format=None)
 
 
-# ---- Logs (same format as m0_recorder.py) ------------------------------------
+# ---- Logs (same format as m2_tracker_*.py) -----------------------------------
 
 def _value(value, pattern):
     return "" if value is None else pattern % value
@@ -330,9 +321,9 @@ def make_trip_dir():
     except OSError:
         raise RuntimeError("microSD not found; insert the card and restart")
     trip = 1
-    while "%s%03d" % (TRIP_PREFIX, trip) in entries:
+    while "%s%02d" % (TRIP_PREFIX, trip) in entries:
         trip += 1
-    folder = "%s/%s%03d" % (SD_DIR, TRIP_PREFIX, trip)
+    folder = "%s/%s%02d" % (SD_DIR, TRIP_PREFIX, trip)
     os.mkdir(folder)
     return folder
 
@@ -357,54 +348,6 @@ def mean_ms(total_us, count):
     return None if total_us is None else round(total_us / (1000 * count), 1)
 
 
-def flush_dcache():
-    # A model read from the card passes through the CPU's data cache, and the
-    # NPU reads the weights from memory. Writing 256 KB elsewhere evicts every
-    # dirty line.
-    scratch = bytearray(256 * 1024)
-    for i in range(0, len(scratch), 32):
-        scratch[i] = 1
-    del scratch
-
-
-def exists(path):
-    try:
-        os.stat(path)
-        return True
-    except OSError:
-        return False
-
-
-def choose_model(load, image, postprocess, paths=MODEL_PATHS, exists=exists):
-    """Load the first model in paths that runs on image without NaN.
-
-    load(path) returns an ml.Model. Returns (model, path, check), where check
-    lists [path, "ok" | "nan" | "missing" | "error: ..."] for every path
-    tried. If every model that loads gives NaN, the last one is kept, so the
-    trip still records video and IMU (model_max_score then reads nan).
-    """
-    check, fallback = [], None
-    for path in paths:
-        if not exists(path):
-            check.append([path, "missing"])
-            continue
-        try:
-            model = load(path)
-            model.predict([image], callback=postprocess)
-        except Exception as error:
-            check.append([path, "error: %r" % (error,)])
-            continue
-        if not postprocess.has_nan:
-            check.append([path, "ok"])
-            return model, path, check
-        check.append([path, "nan"])
-        fallback = (model, path)
-    if fallback is None:
-        raise RuntimeError("No model could be loaded: %r" % (check,))
-    print("WARNING: every model gave NaN; recording video and IMU anyway.")
-    return fallback[0], fallback[1], check
-
-
 def main():
     import csi
     import imu
@@ -415,7 +358,10 @@ def main():
     import time
     from ml.utils import NMS, draw_predictions
 
+    model = ml.Model(MODEL_PATH)
+    print(model)  # Shapes, dtypes, scales and zero points.
     postprocess = YoloV8Detect(NMS)
+
     camera = csi.CSI()
     camera.reset()
     camera.pixformat(csi.RGB565)
@@ -423,16 +369,6 @@ def main():
     camera.snapshot(time=2000)  # Let exposure and white balance settle.
     first = camera.snapshot()
     width, height = first.width(), first.height()
-
-    def load(path):
-        model = ml.Model(path)
-        if not path.startswith("/rom/"):
-            flush_dcache()
-        return model
-
-    model, model_path, model_check = choose_model(load, first, postprocess)
-    print("Model:", model_path, "check:", model_check)
-    print(model)  # Shapes, dtypes, scales and zero points.
 
     has_gyro = hasattr(imu, "angular_rate_mdps")
     has_acc = hasattr(imu, "acceleration_mg")
@@ -444,9 +380,8 @@ def main():
 
     folder = make_trip_dir()
     meta = {
-        "recorder": "m0_recorder_256", "run_model": True, "run_tracker": False,
-        "model": model_path, "model_check": model_check,
-        "input_shape": model.input_shape,
+        "recorder": "m1_recorder_256", "run_model": True, "run_tracker": False,
+        "model": MODEL_PATH, "input_shape": model.input_shape,
         "output_shape": model.output_shape, "labels": list(LABELS),
         "score_threshold": SCORE_THRESHOLD, "nms_threshold": NMS_THRESHOLD,
         "model_roi": (0, 0, width, height),

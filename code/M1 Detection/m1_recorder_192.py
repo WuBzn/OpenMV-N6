@@ -1,11 +1,12 @@
-"""M0 recorder with the 192x192 YOLO model: video, time, frame index, IMU, boxes.
+"""M1 recorder with the 192x192 YOLO model: video, time, frame index, IMU, boxes.
 
-One file and no tracker. It needs only the firmware and yolo_model_192x192.bin in
+One file, no tracker. It needs only the firmware and yolo_model_192x192.bin in
 ROMFS (MODEL_PATH), so OpenMV IDE can save it as main.py
 (Tools -> Save open script to OpenMV Cam (as main.py)) to record on power-up.
+m1_recorder_192.py and m1_recorder_256.py differ only in the model.
 
-Each power-up creates /sdcard/fcw_trip_NNN/ in the same format as
-m0_recorder.py, without *_tracks.csv:
+Each power-up creates /sdcard/m1_recorder_192_trip_NN/ (the M2 format
+without *_tracks.csv):
 
   meta.json                 model, input/output shape, thresholds, labels,
                             frame size, IMU capabilities, firmware
@@ -26,8 +27,7 @@ threshold, or nan when the model output had NaN.
 
 Press the SW button to stop and close the files before removing power.
 On the desktop:
-  python code/M7/render_trip_video.py <fcw_trip folder>   video with the boxes
-  python code/M7/check_log_replay.py <fcw_trip folder>    FPS, IMU, detections
+  python "code/M7 Replay/m1_recorder_replay.py" <trip folder>   summary, boxes on video
 """
 
 import json
@@ -45,8 +45,8 @@ except AttributeError:  # NumPy 2 removed np.float.
 
 
 SD_DIR = "/sdcard"
-TRIP_PREFIX = "fcw_trip_"
-MODEL_PATH = "/rom/yolo_model_192x192.bin"  # a /sdcard/ path also works.
+TRIP_PREFIX = "m1_recorder_192_trip_"  # m1_recorder_192_trip_01, ...
+MODEL_PATH = "/rom/yolo_model_192x192.bin"
 LABELS = ("bicycle", "bus", "car", "motorcycle", "person", "truck")
 COLORS = (
     (255, 0, 0), (255, 128, 0), (0, 255, 255),
@@ -63,7 +63,7 @@ DRAW_BOXES = True    # IDE preview only (the MJPEG is saved before drawing).
 # The IMU outputs a new sample about every 19 ms (52 Hz).
 IMU_MIN_INTERVAL_MS = 20
 
-# Same columns as m0_recorder.py, so code/M7 reads both; "track" stays blank.
+# Same columns as m2_tracker_*.py; "track" stays blank.
 STAGES = ("snapshot", "record", "model", "track", "draw", "imu_poll")
 S_SNAPSHOT, S_RECORD, S_MODEL, S_TRACK, S_DRAW, S_IMU_POLL = range(len(STAGES))
 IMU_COLUMNS = (
@@ -163,7 +163,7 @@ def draw_boxes(image, detections, draw_predictions):
     draw_predictions(image, boxes, labels, colors, format=None)
 
 
-# ---- Logs (same format as m0_recorder.py) ------------------------------------
+# ---- Logs (same format as m2_tracker_*.py) -----------------------------------
 
 def _value(value, pattern):
     return "" if value is None else pattern % value
@@ -321,9 +321,9 @@ def make_trip_dir():
     except OSError:
         raise RuntimeError("microSD not found; insert the card and restart")
     trip = 1
-    while "%s%03d" % (TRIP_PREFIX, trip) in entries:
+    while "%s%02d" % (TRIP_PREFIX, trip) in entries:
         trip += 1
-    folder = "%s/%s%03d" % (SD_DIR, TRIP_PREFIX, trip)
+    folder = "%s/%s%02d" % (SD_DIR, TRIP_PREFIX, trip)
     os.mkdir(folder)
     return folder
 
@@ -348,16 +348,6 @@ def mean_ms(total_us, count):
     return None if total_us is None else round(total_us / (1000 * count), 1)
 
 
-def flush_dcache():
-    # A model read from the card passes through the CPU's data cache, and the
-    # NPU reads the weights from memory. Writing 256 KB elsewhere evicts every
-    # dirty line.
-    scratch = bytearray(256 * 1024)
-    for i in range(0, len(scratch), 32):
-        scratch[i] = 1
-    del scratch
-
-
 def main():
     import csi
     import imu
@@ -369,8 +359,6 @@ def main():
     from ml.utils import NMS, draw_predictions
 
     model = ml.Model(MODEL_PATH)
-    if not MODEL_PATH.startswith("/rom/"):
-        flush_dcache()
     print(model)  # Shapes, dtypes, scales and zero points.
     postprocess = YoloV8Detect(NMS)
 
@@ -392,7 +380,7 @@ def main():
 
     folder = make_trip_dir()
     meta = {
-        "recorder": "m0_recorder_192", "run_model": True, "run_tracker": False,
+        "recorder": "m1_recorder_192", "run_model": True, "run_tracker": False,
         "model": MODEL_PATH, "input_shape": model.input_shape,
         "output_shape": model.output_shape, "labels": list(LABELS),
         "score_threshold": SCORE_THRESHOLD, "nms_threshold": NMS_THRESHOLD,

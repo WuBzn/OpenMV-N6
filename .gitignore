@@ -16,3 +16,6 @@ __pycache__/
 
 # Node.js dependencies (installed locally, never committed)
 node_modules/
+
+# Temporary test scripts and outputs
+/tmp/
