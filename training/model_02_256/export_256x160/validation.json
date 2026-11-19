@@ -1,0 +1,53 @@
+{
+  "labeled": {
+    "pt 192x192 (like the current board model, FP32)": {
+      "precision": 0.785,
+      "recall": 0.426,
+      "small_recall(<60px of 640)": 0.285,
+      "gt": 3396,
+      "small_gt": 2628
+    },
+    "pt 256x256 (training size, FP32)": {
+      "precision": 0.777,
+      "recall": 0.529,
+      "small_recall(<60px of 640)": 0.411,
+      "gt": 3396,
+      "small_gt": 2628
+    },
+    "onnx 256x160 FP32": {
+      "precision": 0.782,
+      "recall": 0.526,
+      "small_recall(<60px of 640)": 0.406,
+      "gt": 3396,
+      "small_gt": 2628
+    },
+    "onnx 256x160 int8 (the new .bin)": {
+      "precision": 0.793,
+      "recall": 0.506,
+      "small_recall(<60px of 640)": 0.381,
+      "gt": 3396,
+      "small_gt": 2628
+    }
+  },
+  "n6_agreement": {
+    "frames": 1739,
+    "fp32_dets": 7516,
+    "int8_dets": 7346,
+    "matched": 6730,
+    "iou": {
+      "median": 0.9426,
+      "p10": 0.8354,
+      "p90": 0.9824
+    },
+    "score_diff": {
+      "median": -0.0034,
+      "p10": -0.0738,
+      "p90": 0.0651
+    },
+    "width_ratio": {
+      "median": 0.9995,
+      "p10": 0.947,
+      "p90": 1.0548
+    }
+  }
+}

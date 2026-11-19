@@ -1,0 +1,61 @@
+{
+  "labeled": {
+    "onnx FP32": {
+      "precision": 0.782,
+      "recall": 0.526,
+      "small_recall(<60px of 640)": 0.406,
+      "gt": 3396
+    },
+    "v1 int8, desktop (float Concat)": {
+      "precision": 0.793,
+      "recall": 0.506,
+      "small_recall(<60px of 640)": 0.381,
+      "gt": 3396
+    },
+    "v1 int8, as on the board (scores <= 0.5)": {
+      "precision": 0.792,
+      "recall": 0.506,
+      "small_recall(<60px of 640)": 0.382,
+      "gt": 3396
+    },
+    "v2 int8": {
+      "precision": 0.77,
+      "recall": 0.514,
+      "small_recall(<60px of 640)": 0.391,
+      "gt": 3396
+    }
+  },
+  "n6_v2_vs_fp32": {
+    "frames": 2169,
+    "ref_dets": 8855,
+    "test_dets": 9033,
+    "matched": 8065,
+    "iou": {
+      "median": 0.9387,
+      "p10": 0.8242,
+      "p90": 0.9811
+    },
+    "score_diff": {
+      "median": -0.0028,
+      "p10": -0.0757,
+      "p90": 0.0667
+    }
+  },
+  "n6_max_scores": {
+    "onnx FP32": {
+      "max": 0.967,
+      "median_frame_max": 0.822,
+      "stride32_max": 0.0
+    },
+    "v1 int8, desktop": {
+      "max": 0.968,
+      "median_frame_max": 0.825,
+      "stride32_max": 0.0
+    },
+    "v2 int8": {
+      "max": 0.97,
+      "median_frame_max": 0.818,
+      "stride32_max": 0.0
+    }
+  }
+}

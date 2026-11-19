@@ -1,0 +1,9 @@
+{
+    "Globals": {},
+    "Profiles": {
+        "default": {
+            "memory_pool": "stm32n6_npuram5.mpool",
+            "options": "--native-float --cache-maintenance --Ocache-opt --enable-virtual-mem-pools --Os --Oauto-sched --all-buffers-info --csv-file network.csv --enable-epoch-controller --optimization 3"
+        }
+    }
+}

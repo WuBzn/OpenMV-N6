@@ -6,7 +6,7 @@
 |---|---|---|
 | [test_kalman_tracking.py](test_kalman_tracking.py) | 桌機 | 13 個單元測試，直接載入部署腳本裡的 `TrackManager` |
 
-**Tracker 本體**在 [deploy/openmv_n6/my_model_02_n6.py](../../deploy/openmv_n6/my_model_02_n6.py)：`BoxKalmanFilter`、`hungarian_assignment`、`TrackManager`。板上和桌機用的是同一份檔案。
+**Tracker 本體**在 [deploy/openmv_n6/yolo_tracker.py](../../deploy/openmv_n6/yolo_tracker.py)：`BoxKalmanFilter`、`hungarian_assignment`、`TrackManager`。板上和桌機用的是同一份檔案。
 
 執行測試：
 

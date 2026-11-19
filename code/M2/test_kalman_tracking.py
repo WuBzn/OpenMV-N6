@@ -12,7 +12,7 @@ from unittest.mock import patch
 import numpy as np
 
 
-SCRIPT = Path(__file__).resolve().parents[2] / "deploy" / "openmv_n6" / "my_model_02_n6.py"
+SCRIPT = Path(__file__).resolve().parents[2] / "deploy" / "openmv_n6" / "yolo_tracker.py"
 SPEC = importlib.util.spec_from_file_location("n6_tracker", SCRIPT)
 tracker = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(tracker)
