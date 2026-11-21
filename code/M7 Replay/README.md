@@ -24,6 +24,6 @@ python "code/M7 Replay/m2_tracker_replay.py" path/to/m2_tracker_256_trip_01
 
 ## 待做
 
-- [ ] 在板上錄一段 M2，`m2_tracker_replay.py` 要回報 PASS。
+- [x] 在板上錄一段 M2，`m2_tracker_replay.py` 要回報 PASS（2026-11-21，`1121_m2_tracker_192`，3653 幀）。
 - [ ] M4–M6 完成後，各自加上對應的回放程式（TTC、CIPV、警示等級的疊圖）。
 - [ ] FCW 指標：CIPV ID 中斷次數、確認延遲、TTC 誤差、CIPV 正確率、警示時機、誤報率。

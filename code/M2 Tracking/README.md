@@ -72,7 +72,26 @@ M1 的檔案（`meta.json` 多了 tracker 參數），再加上：
 
 另外用 `m2_tracker_256.py` 的紀錄函式寫出一趟模擬紀錄，`m2_tracker_replay.py` 回報 PASS；改掉一個 Kalman 框後回報 FAIL。
 
+## 板上實測（2026-11-21）
+
+紀錄：`videos/openmv_n6/1121_m2_tracker_192`（`m2_tracker_192.py`，白天台北市區，9 段、3653 幀）。
+
+- `m2_tracker_replay.py` 回報 **PASS**：3653 幀的 track 都和板上一致。
+- FPS 6.8–8.3。每幀耗時中位數：record 約 65 ms、model 約 26 ms、track 每段 2–6 ms。track 的耗時和 track 數成正比，每個約 1.8 ms（9 個 track 約 17 ms）。
+- record 偶爾會卡到 437 ms（SD 卡寫入），每段有 5–12 幀的 dt 超過 200 ms。
+
+| 項目 | 結果 |
+|---|---|
+| track ID | 479 個，其中 418 個 confirmed |
+| confirmed 存活時間 | 中位數 1.9 s；≥ 3 s 的有 118 個，≥ 10 s 的有 15 個，最長 33.7 s |
+| 中途換過類別、ID 沒斷 | 105 個，以 car↔motorcycle、motorcycle↔bicycle 最多 |
+| 畫出的框是預測框（`pred`） | 約 21%。沒配到之後有 46% 再配回來（大多只斷 1 幀），其餘連續 miss 3 次後刪除 |
+| 同一個物體 1 秒內換成新 ID | 約 31 次，一半是斑馬線上的行人 |
+| Kalman 平滑 | 框中心逐幀的抖動（二次差分中位數）3.8 px，偵測框是 5.0 px |
+
+跟車片段 207–256 s（第 4 段 frame 201 到第 5 段 frame 103）：同一台前車先是 #253（15.8 s），後來是 #266（27.5 s）。#266 跨過第 4→5 段 ID 沒變。中間換 ID 是因為自車左轉（gyro 約 −20 到 −33 °/s），前車出畫面約 1.5 s，超過 `MAX_MISSING_SECONDS`。
+
 ## 待做
 
-- [ ] 板上實測：記下 `stage_ms_track` 和 FPS，`m2_tracker_replay.py` 要回報 PASS（板上用 float32，Kalman 框容許 0.05 px）。
-- [ ] 設計文件 5.3 的兩段配對、自車運動補償、CIPV 較長的保留時間（之後再做）。
+- [x] 板上實測：記下 `stage_ms_track` 和 FPS，`m2_tracker_replay.py` 要回報 PASS（2026-11-21，見上一節）。
+- [ ] 設計文件 5.3 的兩段配對、自車運動補償、CIPV 較長的保留時間（之後再做）。1121 跟車片段的前車在左轉時換了 ID，就是自車運動補償要處理的情況。
