@@ -81,7 +81,7 @@ def main(argv=None):
             return "boxes %d" % len(boxes)
 
         out = args.trip / "render" / (Path(prefix).name + "_boxes.mp4")
-        frames_written = m0.render(prefix, out, frames, draw)
+        frames_written = m0.render(prefix, out, frames, draw, m0.frame_size(meta))
         print("    %d video frames -> %s" % (frames_written, out))
     if model_frames >= NO_DETECTION_FRAMES and not total:
         print("FAIL: the model ran on %d frames but logged no detections." % model_frames)

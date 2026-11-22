@@ -95,9 +95,9 @@ M7 回放與評估：讀取 M0 的每幀紀錄，跑同一份 TrackManager / TTC
 |---|---|---|---|
 | M0 擷取與紀錄 | 影像、時間戳、IMU、幀數／FPS、每幀輸出 | [code/M0 Recording](../code/M0%20Recording/)：`m0_recorder.py`（板上，只錄影）；回放 [code/M7 Replay](../code/M7%20Replay/)：`m0_recorder_replay.py` | **程式完成，待板上實錄** |
 | M1 偵測 | YOLOv8 六類 + Soft-NMS | [code/M1 Detection](../code/M1%20Detection/)：`m1_recorder_192.py`、`m1_recorder_256.py`（板上，錄影 + 偵測）；回放 `m1_recorder_replay.py` | **已完成**：兩版都已上路實測（2026-11-19） |
-| M2 Tracker | 跨幀配對、ID、生命週期 | [code/M2 Tracking](../code/M2%20Tracking/)：`m2_tracker_192.py`、`m2_tracker_256.py`（板上，錄影 + 偵測 + tracker）；回放與板上比對 `m2_tracker_replay.py` | **待板上實測**：SORT + 類別群組（二輪、四輪同一群）；兩段配對與 M3 補償之後再做 |
+| M2 Tracker | 跨幀配對、ID、生命週期 | [code/M2 Tracking](../code/M2%20Tracking/)：`m2_tracker_192.py`、`m2_tracker_256.py`（板上，錄影 + 偵測 + tracker）；回放與板上比對 `m2_tracker_replay.py` | **已完成**：SORT + 類別群組（二輪、四輪同一群），兩版都已上路實測（2026-11-21，回放 PASS）；兩段配對與 M3 補償之後再做 |
 | M3 自車運動 | 由 IMU 算出 pitch/yaw 造成的畫面位移與地平線 | [code/M3](../code/M3%20IMU/)：`rotate_video_about_center.py` | **未開始**：只有離線、固定角度的 roll 校正，IMU 補償還沒做 |
-| M4 TTC 估計 | 尺度法 + 距離法 | [code/M4](../code/M4%20TTC/)：距離標定擬合、`render_tracker_zones_speed.py`（`CausalGroundMotion`） | **部分完成**：距離換算已有；現有的相對速度延遲 1–2 秒，只能用來顯示。尺度法還沒做 |
+| M4 TTC 估計 | 尺度法 + 距離法 | [code/M4 TTC](../code/M4%20TTC/)：`m4_ttc_256.py`（板上，M2 + 尺度法 TTC）、`test_scale_ttc.py`；回放與板上比對 `m4_ttc_replay.py`。舊的距離標定擬合和 `CausalGroundMotion` 已移除，可從 commit `d7acfa7` 的 `code/M4/` 取回 | **尺度法完成，待板上實測**：已用 1121 紀錄在桌機回放（5.5.1 節）。距離法還沒做 |
 | M5 CIPV 選擇 | 判斷誰在自車路徑上、誰最近 | [code/M5](../code/M5%20CIPV/)：`render_road_zones.py`（手動畫的區域，只用於顯示） | **未開始** |
 | M6 警示邏輯 | 門檻、持續時間、遲滯 | [code/M6](../code/M6%20Warning/)（目前只有 README） | **未開始** |
 | M7 回放與評估 | 用桌機重現板上結果、計算指標 | [code/M7 Replay](../code/M7%20Replay/)：每個板上程式一個回放程式（`m0_recorder_replay.py`、`m1_recorder_replay.py`、`m2_tracker_replay.py`） | **部分完成**：板上紀錄的回放已完成，還沒有 FCW 指標 |
@@ -224,7 +224,7 @@ M7 回放與評估：讀取 M0 的每幀紀錄，跑同一份 TrackManager / TTC
 | `*_frames.csv` | `frame, t_ms, pitch_deg, roll_deg, gyro_x_dps, gyro_y_dps, gyro_z_dps, acc_x_mg, acc_y_mg, acc_z_mg, stage_ms_snapshot, stage_ms_record, stage_ms_model, stage_ms_track, stage_ms_draw, stage_ms_imu_poll`（沒跑模型時，model、track、draw 的耗時留空） |
 | `*_imu.csv` | `frame, t_ms, pitch_deg, roll_deg, gyro_*, acc_*`：每次讀 IMU 一列。每幀的第一列就是 `*_frames.csv` 那一次讀取（`t_ms` 相同），之後是在各階段之間額外讀的，最多約 50 Hz（見 5.4 節） |
 | `*_detections.csv` | `frame, class_id, score, x, y, w, h`（Soft-NMS 之後、tracker 之前；只在跑模型時產生） |
-| `*_tracks.csv` | 第 6.2 節中 M2 已有的欄位：`frame, t_ms, track_id, class_id, confirmed, matched, kf_x, kf_y, kf_w, kf_h, det_x, det_y, det_w, det_h, det_score`。每幀寫入所有 track（含未確認的）；`det_*` 只在這一幀有配到偵測時才填。M4–M6 完成後再往後加欄位 |
+| `*_tracks.csv` | 第 6.2 節中 M2 已有的欄位：`frame, t_ms, track_id, class_id, confirmed, matched, kf_x, kf_y, kf_w, kf_h, det_x, det_y, det_w, det_h, det_score`。每幀寫入所有 track（含未確認的）；`det_*` 只在這一幀有配到偵測時才填。M4（`m4_ttc_256.py`）再加上 `ell, lambda, sigma_lambda, ttc_scale, scale_status, ttc_ready`（5.5.1 節），`*_frames.csv` 多一個 `stage_ms_ttc`。M5–M6 完成後再往後加欄位 |
 
 - `frame` 是該段 MJPEG 裡的幀編號（從 0 開始）。`t_ms` 是 snapshot 完成的時間，從這次上電開始算，換段時繼續累加。
 - Tracker 換段時不重設，而且 dt 直接由紀錄的 `t_ms` 相減得到，所以桌機回放用的 dt 和板上完全相同。回放要從第一段依序跑。
@@ -331,25 +331,36 @@ CIPV 可以保留比較久，但依 D4，只有預測的幀不能升級警示。
 - 這一幀有配對到偵測框。
 - 框的左右邊不在畫面邊緣（各留 2 px）。
 - `w ≥ 16 px`（暫定）。
+- 框的形狀沒有突然改變：`ln(h/w)` 和上一幀相比的變化不超過 3σ（σ² 用兩個框各自的 `σ_ℓ(w)² + σ_ℓ(h)²` 相加）。單純變近或變遠時長寬比不變；長寬比突然改變，代表框只框到車的一部分（車從遮蔽物後面露出、被遮住一半、轉彎中），這時寬度的變化不是距離造成的。框的上緣或下緣貼著畫面邊緣時，高度被切到，不做這項檢查。
 
-用寬度不用面積或高度，是因為框底常被引擎蓋或畫面下緣切掉，高度會跟著變，寬度比較穩定。
+用寬度不用面積或高度，是因為框底常被引擎蓋或畫面下緣切掉，高度會跟著變，寬度比較穩定。高度只用來檢查形狀。
+
+不另外設定「框太小就不算 TTC」的門檻：框越小，R 越大，σ_λ 也越大，警示條件 `λ − k·σ_λ` 自然比較難成立。1121 回放中，16–48 px 小框的 NIS 中位數是 0.46–0.49（理想值 0.45），代表 σ 對小框是準的。而且 FCW 需要小框：f = 544 px、車寬 1.8 m 時，以 50 km/h 接近靜止車，TTC 3 s 時的距離是 42 m，框只有約 23 px 寬；30 km/h 時約 39 px。
 
 **狀態與模型：** `x = [ℓ, λ]`，`λ = dℓ/dt = 1/TTC`。
 
 | 版本 | 預測 | 說明 |
 |---|---|---|
-| 第一版 | `ℓ ← ℓ + λ·dt`，`λ ← λ` | 線性 KF，最簡單 |
-| 改進版 | `ℓ ← ℓ + λ·dt`，`λ ← λ + λ²·dt` | 等速接近時 `λ̇ = λ²` 剛好成立（TTC 每秒減少 1 秒），用 EKF，`F = [[1, dt], [0, 1 + 2λ·dt]]` |
+| 線性（原本的第一版，未採用） | `ℓ ← ℓ + λ·dt`，`λ ← λ` | 接近時 λ 一直變大，常數模型跟不上：模擬（7 fps、2 px 雜訊、20 km/h）中 TTC 2–2.5 s 時中位數晚 0.25 s |
+| **已實作**（`m4_ttc_256.py`） | `λ ← λ / (1 − λ·dt)`，`ℓ ← ℓ − ln(1 − λ·dt)` | `λ̇ = λ²` 的精確解（等速接近，TTC 每秒減少 1 秒），EKF，`F = [[1, dt/g], [0, 1/g²]]`，`g = 1 − λ·dt`。同樣的模擬只晚 0.02 s。λ·dt 很小時等於線性版；原本寫的一階近似 `λ + λ²·dt` 在 λ·dt < −1 時會變號，所以改用精確解。一步就會撞上時，這一步最多只走 TTC 的一半（`g ≥ 0.5`） |
 
-**起始參數（暫定）：**
+**參數（暫定）：**
 
 | 參數 | 值 | 說明 |
 |---|---|---|
-| R（ℓ 的量測雜訊） | `σ_ℓ = max(2 px / w, 0.02)` | 2 px 來自 256 輸入的縮放；用 5.8 節資料集 A 實測 |
-| Q（λ 的過程雜訊） | `q_λ ≈ 0.1 s⁻³`，`Q_λλ = q_λ · dt` | 允許前車煞車等變化 |
-| 初始 λ | 0，`σ_λ = 0.5 s⁻¹` | track 新建或重新出現時重設 |
+| R（ℓ 的量測雜訊） | `σ_ℓ = max(2.5 px / w, 0.02)` | 1121 `m2_tracker_256` 路測的框寬抖動（相鄰三幀二次差分）：16–32 px 0.074、32–64 px 0.054、64–128 px 0.030、≥128 px 0.021。192 版大 1.2–2.3 倍，所以只做 256 版。之後用 5.8 節資料集 A 校正 |
+| Q（λ 的過程雜訊） | `q_λ = 0.1 s⁻³`，λ̇ 上的連續白雜訊：`Q = q_λ·[[dt³/3, dt²/2], [dt²/2, dt]]` | 允許前車煞車等變化 |
+| 初始 λ | 0，`σ_λ = 0.5 s⁻¹` | 濾波器新建或重新開始時 |
+| Gate | 量測和預測差超過 3σ 就不更新；連續 2 次被擋就從這次的寬度重新開始 | 擋掉 ID 換到別的物體、框被遮住等離群值。1121 回放中 14% 的量測被擋（多半在短命的 track），長時間跟的前車很少：#66 0 次、#425 255 幀中 3 次 |
+| 閒置 | 超過 1.0 s 沒有可用的寬度就丟掉濾波器 | 例如框一直貼著畫面邊緣；λ 已過時，而且一直預測最後一定會「撞上」 |
+| 形狀檢查 | `ln(h/w)` 相鄰兩幀的變化超過 3σ 就不用這一幀的寬度 | 1121 回放：被跳過的寬度 NIS 中位數約 15，其餘約 0.4；共跳過 12.9% 的寬度，長時間跟的前車只跳過 1–4% |
+| 暖機 | 濾波器建立或重新開始後滿 1.0 s **而且**用了 5 個寬度，`ttc_ready` 才變成 1 | 1121 回放：濾波器前約 7 個寬度的 NIS 中位數 1.0–1.95（理想值 0.45），超過 3σ 的比例 13–25%。剛出現的車，λ 主要由前兩三個框決定，σ_λ 會低估不確定度（例如 #425 剛出現時 λ = 1.36 ± 0.25） |
 
-**輸出：** `λ`、`σ_λ`、`ttc_scale = 1/λ`（λ ≤ 0 時代表沒有在接近，TTC 為無限大）。
+**輸出：** `λ`、`σ_λ`、`ttc_scale = 1/λ`（λ ≤ 0 時代表沒有在接近，TTC 為無限大）、`scale_status`（0 只預測、1 已更新、2 被 gate 擋掉、3 重新開始、4 形狀改變所以沒用這一幀的寬度），以及 `ttc_ready`。M6 依 D4，只在 `scale_status = 1` **而且** `ttc_ready = 1` 的幀升級警示。
+
+**1121 回放結果（桌機，`m4_ttc_replay.py`）：**
+- 穩定跟車時（car #66）λ 在 −0.14 到 +0.10 之間，`σ_λ ≈ 0.13`，換算成 TTC 會在 6 s 到無限大之間跳，所以警示一定要看 `λ − k·σ_λ`。
+- `λ − σ_λ > 1/3`（TTC < 3 s 的保守條件）原本出現在 20.4% 的幀。加入形狀檢查和暖機後降到 10.3%，少掉的主要是 track 剛出現時的假警示。前車真的接近時的警示保留（#425、#253 各 6 幀）。剩下的大多是對向來車（TTC 0.5–1.4 s）和路邊停的車：尺度法量到的接近速度是對的，但不在自車路徑上的車也會觸發，所以警示一定要先經過 M5。
 
 #### 5.5.2 距離法（輔助）
 
@@ -419,6 +430,7 @@ CIPV 可以保留比較久，但依 D4，只有預測的幀不能升級警示。
 | 解除 | `λ < 1/(T + 0.5 s)` 連續 1.0 s |
 | 最短保持 | 1.0 s |
 | 只有預測的幀 | 可以維持目前等級，但不能升級（D4） |
+| 暖機中（`ttc_ready = 0`） | 不能升級（5.5.1 節） |
 | λ ≤ 0（沒有在接近） | 開始走解除流程 |
 | 近距離提醒（選配） | Z < 2.5 m 且 λ > 0 → 等級 1 |
 
@@ -472,7 +484,7 @@ CIPV 可以保留比較久，但依 D4，只有預測的幀不能升級警示。
 | `filter` | BoxKalmanFilter | M2 | 現有的 7 維 KF |
 | `last_detection_box` | tuple | M2 | 原始偵測框（已存在） |
 | `matched`、`hits`、`hit_streak`、`misses`、`missing_seconds`、`confirmed` | | M2 | 已存在 |
-| `scale_filter` | ScaleTTCFilter | M4 | `[ℓ, λ]` 與 2×2 covariance |
+| `scale_filter` | ScaleTTCFilter | M4 | `[ℓ, λ]` 與 2×2 covariance。實作上放在 `TTCManager.filters[track.id]`，不放進 `Track`，這樣 M2 的 tracker 不用改 |
 | `ground_filter` | GroundRangeFilter | M4 | `[Z, Ż]` 與 2×2 covariance，量測無效時為 None |
 | `lateral_m` | float 或 None | M4 | 橫向距離 X |
 | `in_path` | bool | M5 | |
@@ -482,10 +494,12 @@ CIPV 可以保留比較久，但依 D4，只有預測的幀不能升級警示。
 ```
 frame, t_ms, track_id, group, class_id, confirmed, matched,
 kf_x, kf_y, kf_w, kf_h, det_x, det_y, det_w, det_h, det_score,
-ell, lambda, sigma_lambda, ttc_scale,
+ell, lambda, sigma_lambda, ttc_scale, scale_status, ttc_ready,
 z_m, zdot_mps, lambda_dist, lateral_m,
 in_path, is_cipv, warn_level
 ```
+
+目前 `m4_ttc_256.py` 寫到 `ttc_ready` 為止，沒有 `group`（可由 `class_id` 查表得到）。
 
 ### 6.3 參數集中管理
 
@@ -509,7 +523,7 @@ in_path, is_cipv, warn_level
 
 ### M1 最小可行 FCW（P0）
 
-- [ ] M4 尺度法 `ScaleTTCFilter`（先做線性版），在桌機完成並加上單元測試。
+- [x] M4 尺度法 `ScaleTTCFilter`，在桌機完成並加上單元測試。（2026-11-21：直接做 `λ̇ = λ²` 的 EKF，見 5.5.1 節；[m4_ttc_256.py](../code/M4%20TTC/m4_ttc_256.py)、`test_scale_ttc.py` 12 個測試、`m4_ttc_replay.py`。待板上實測）
 - [ ] M2 類別群組與類別投票。
 - [ ] M5 CIPV 選擇（先用影像走廊版）。
 - [ ] M6 警示邏輯（觸發、解除、保持、只有預測時不升級）。
@@ -527,7 +541,7 @@ in_path, is_cipv, warn_level
 ### M3 進階（P2）
 
 - [ ] M3 yaw 補償，走廊隨轉彎偏移。
-- [ ] 尺度法改用 `λ̇ = λ²` 的 EKF。
+- [x] 尺度法改用 `λ̇ = λ²` 的 EKF。（已在 M1 階段直接實作）
 - [ ] 車道線偵測取代固定走廊。
 - [ ] 資料集 D 回歸測試。
 - [ ] 只有在 CIPV 的 ID 中斷仍然主要來自擁擠機車群時，才重新考慮 ReID。

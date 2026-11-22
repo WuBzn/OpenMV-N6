@@ -8,8 +8,9 @@ clip the frame count, FPS (from t_ms), mean stage times and IMU, and writes
 <trip>/render/road_NNNN.mp4 (H.264) with a line showing the board's FPS, the
 frame index and pitch/roll. Frames are read straight from the AVI chunks, so a
 clip whose MJPEG was never closed (power cut) still renders up to its last
-complete frame. m1_recorder_replay.py and m2_tracker_replay.py build on this
-file.
+complete frame. A video recorded smaller than the camera frame (m4_ttc_256.py
+records at half size) is scaled up to it, so overlays use camera pixels.
+m1_recorder_replay.py and m2_tracker_replay.py build on this file.
 """
 
 import argparse
@@ -87,6 +88,11 @@ def load_meta(trip):
     return json.loads(path.read_text()) if path.exists() else {}
 
 
+def frame_size(meta):
+    """(width, height) of the camera frame: the pixels of every logged box."""
+    return meta.get("frame_width", 640), meta.get("frame_height", 400)
+
+
 def clip_prefixes(trip):
     """road_NNNN path prefixes (without suffix) that have a _frames.csv, in order."""
     return sorted(str(path)[:-len("_frames.csv")]
@@ -118,19 +124,20 @@ def summary(prefix, frames):
     return text
 
 
-def render(prefix, out_path, frames, draw):
+def render(prefix, out_path, frames, draw, size):
     """Write one clip's MP4; returns the number of video frames.
 
-    draw(image, frame) draws the overlay of MJPEG frame `frame` (its index in
-    the clip) and returns text for the info line, or None.
+    size is frame_size(meta): the MP4 has the camera's size, and video frames
+    recorded smaller are scaled up to it. draw(image, frame) draws the overlay
+    of MJPEG frame `frame` (its index in the clip) in camera pixels and returns
+    text for the info line, or None.
     """
     jpegs = mjpeg_frames(prefix + ".mjpeg")
     if not jpegs:
         raise ValueError("%s.mjpeg has no complete frames" % prefix)
     times = {int(row["frame"]): int(row["t_ms"]) for row in frames}
     fps = rate_hz(sorted(times.values())) or DEFAULT_FPS
-    first = cv2.imdecode(np.frombuffer(jpegs[0], np.uint8), cv2.IMREAD_COLOR)
-    height, width = first.shape[:2]
+    width, height = size
     Path(out_path).parent.mkdir(parents=True, exist_ok=True)
     writer = imageio_ffmpeg.write_frames(
         str(out_path), (width, height), fps=fps, codec="libx264",
@@ -141,8 +148,10 @@ def render(prefix, out_path, frames, draw):
     try:
         for index, jpeg in enumerate(jpegs):
             image = cv2.imdecode(np.frombuffer(jpeg, np.uint8), cv2.IMREAD_COLOR)
-            if image is None or image.shape[:2] != (height, width):
+            if image is None:
                 image = np.zeros((height, width, 3), np.uint8)  # Undecodable frame.
+            elif image.shape[:2] != (height, width):
+                image = cv2.resize(image, (width, height), interpolation=cv2.INTER_LINEAR)
             gap = (times[index] - times[index - 1]
                    if index in times and index - 1 in times else 0)
             info = ["FPS %.1f" % (1000.0 / gap) if gap > 0 else "FPS -",
@@ -177,7 +186,7 @@ def main(argv=None):
             return row and "pitch %s roll %s" % (row["pitch_deg"], row["roll_deg"])
 
         out = args.trip / "render" / (Path(prefix).name + ".mp4")
-        count = render(prefix, out, frames, draw)
+        count = render(prefix, out, frames, draw, frame_size(meta))
         print("    %d video frames -> %s" % (count, out))
     return 0
 

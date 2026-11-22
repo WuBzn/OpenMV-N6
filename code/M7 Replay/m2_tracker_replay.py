@@ -103,7 +103,7 @@ def main(argv=None):
     meta = m0.load_meta(args.trip)
     tracker = load_tracker(meta.get("recorder", ""))
     manager = tracker.TrackManager()
-    size = (meta.get("frame_width", 640), meta.get("frame_height", 400))
+    size = m0.frame_size(meta)
     print("%s: %s, model %s, tracker %s" % (
         args.trip.name, meta.get("recorder"), meta.get("model"), tracker.__name__))
     if "tracker" in meta and \
@@ -149,7 +149,7 @@ def main(argv=None):
             return "boxes %d  tracks %d" % (len(detections.get(frame, ())), len(shown))
 
         out = args.trip / "render" / (name + "_tracks.mp4")
-        count = m0.render(prefix, out, frames, draw)
+        count = m0.render(prefix, out, frames, draw, size)
         print("    %d video frames -> %s" % (count, out))
 
     for message in messages[:MAX_MESSAGES]:
