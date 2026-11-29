@@ -1,0 +1,31 @@
+trip,clip,frame,t,board,v2_256
+1119_m0_recorder_192,6,56,308.34,L1 +1.0s motorcycle #114 5.7m TTCc 1.99 ref 2.06,L1 +0.0s motorcycle #189 10.6m TTCc 1.99 ref 3.87
+1119_m0_recorder_192,6,72,310.42,(already L1),L1 +0.0s motorcycle #189 3.3m TTCc 2.25 ref 1.76
+1119_m0_recorder_192,7,197,385.20,L2 +0.4s car #142 4.8m TTCc 2.20 ref 1.72,L2 +0.0s car #231 5.8m TTCc 2.36 ref 2.02
+1119_m0_recorder_192,8,465,475.02,L2 +1.2s motorcycle #209 2.5m TTCc 2.07 ref 1.75,L2 +0.0s motorcycle #357 4.1m TTCc 1.56 ref 1.63
+1119_m0_recorder_192,11,240,631.96,L1 +0.0s bus #255 10.9m TTCc 1.30 ref 2.27,-
+1119_m0_recorder_192,11,363,646.47,-,L1 +0.0s car #440 10.2m TTCc 2.01 ref 2.39
+1119_m0_recorder_192,11,398,650.82,-,L2 +0.0s car #446 4.2m TTCc 1.96 ref 1.62
+1119_m0_recorder_192,11,430,655.03,L1 +0.4s car #265 4.6m TTCc 1.57 ref -,L2 +0.0s car #450 4.1m TTCc 1.88 ref 1.65
+1119_m0_recorder_192,17,265,995.56,L1 +0.0s motorcycle #488 2.8m TTCc 2.72 ref 2.03,-
+1119_m0_recorder_192,18,111,1037.49,L1 +0.0s car #532 6.1m TTCc 2.01 ref 2.37,-
+1119_m0_recorder_256,2,125,76.90,L1 +0.0s car #106 8.2m TTCc 2.86 ref 1.97,L1 +0.2s motorcycle #93 6.0m TTCc 1.28 ref 1.54
+1119_m0_recorder_256,3,289,154.85,-,L1 +0.0s car #229 13.5m TTCc 2.29 ref 1.51
+1119_m0_recorder_256,3,386,166.91,L1 +0.0s motorcycle #260 2.2m TTCc 2.59 ref 2.37,-
+1119_m0_recorder_256,6,55,308.43,L2 +0.4s motorcycle #380 8.5m TTCc 1.44 ref 1.52,L2 +0.0s motorcycle #355 10.0m TTCc 2.22 ref 1.35
+1119_m0_recorder_256,6,190,326.76,L1 +0.2s car #384 7.8m TTCc 2.11 ref 1.26,L1 +0.0s car #363 9.2m TTCc 2.65 ref 2.01
+1119_m0_recorder_256,6,381,350.04,-,L1 +0.0s car #415 18.1m TTCc 2.17 ref 5.21
+1119_m0_recorder_256,7,65,369.16,L2 +0.0s car #484 8.4m TTCc 1.65 ref 1.37,L2 +0.0s car #451 8.8m TTCc 1.54 ref 1.39
+1119_m0_recorder_256,7,228,388.70,L1 +0.0s car #524 8.7m TTCc 2.53 ref 2.40,L1 +0.7s car #482 6.5m TTCc 2.64 ref 2.36
+1119_m0_recorder_256,8,100,435.22,L2 +0.0s car #540 3.5m TTCc 1.71 ref 1.52,L2 +0.0s car #496 3.5m TTCc 1.83 ref 1.54
+1119_m0_recorder_256,8,118,437.52,L2 +0.0s car #560 3.3m TTCc 1.06 ref 1.22,L2 +0.0s car #513 3.3m TTCc 1.01 ref 1.00
+1121_m2_tracker_192,2,65,68.99,L1 +0.0s motorcycle #41 8.7m TTCc 1.86 ref 12.19,L1 +0.3s motorcycle #87 7.3m TTCc 3.00 ref 8.62
+1121_m2_tracker_192,2,253,95.01,L1 +0.0s person #76 5.1m TTCc 2.07 ref -,-
+1121_m2_tracker_192,5,168,265.64,-,L2 +0.0s motorcycle #505 1.6m TTCc 1.10 ref -
+1121_m2_tracker_192,7,339,408.62,L1 +0.0s car #409 9.9m TTCc 2.69 ref 3.05,-
+1121_m2_tracker_256,3,9,121.85,L2 +0.0s motorcycle #92 3.4m TTCc 1.89 ref 1.57,L2 +0.0s motorcycle #82 3.4m TTCc 1.66 ref 1.38
+1121_m2_tracker_256,4,265,218.98,-,L1 +0.0s motorcycle #196 4.7m TTCc 2.73 ref -
+1121_m2_tracker_256,5,390,295.22,L1 +0.0s car #253 5.3m TTCc 2.28 ref 2.00,L1 +0.1s car #228 4.9m TTCc 2.83 ref 2.14
+1121_m2_tracker_256,7,177,388.12,L1 +0.0s car #425 5.7m TTCc 2.03 ref 2.13,L1 +0.0s car #399 5.5m TTCc 2.48 ref 2.12
+1121_m2_tracker_256,8,20,425.00,L1 +0.0s car #488 3.9m TTCc 2.04 ref 1.70,L1 +0.0s car #461 3.9m TTCc 1.91 ref -
+1121_m2_tracker_256,8,375,473.81,-,L1 +0.0s person #516 8.7m TTCc 2.76 ref -

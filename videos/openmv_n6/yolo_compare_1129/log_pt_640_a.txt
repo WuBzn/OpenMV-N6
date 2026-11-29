@@ -1,0 +1,1 @@
+pt_640 1119_m0_recorder_192 road_0001: 398 frames, 331 boxes, 597 s

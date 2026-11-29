@@ -1,0 +1,110 @@
+== 1119_m0_recorder_192 (8635 frames)
+  arm      boxes_per_frame         tracks    cipv_frames       switches  class_changes width_step_med width_step_p90    width_jumps      l1_frames      l2_frames      l1_onsets      l2_onsets
+  board             1.542            456           3236             52            135          0.017          0.105             69             70             13              7              2
+  v2_256            3.035            775           4110            110             92          0.017          0.105             72             31             37              5              4
+  events (onsets within 2 s; offset from the first onset):
+    c6 f56
+      board   L1 +1.0s motorcycle #114 5.7m TTCc 1.99 ref 2.06
+      v2_256  L1 +0.0s motorcycle #189 10.6m TTCc 1.99 ref 3.87
+    c6 f72
+      board   (already L1)
+      v2_256  L1 +0.0s motorcycle #189 3.3m TTCc 2.25 ref 1.76
+    c7 f197
+      board   L2 +0.4s car #142 4.8m TTCc 2.20 ref 1.72
+      v2_256  L2 +0.0s car #231 5.8m TTCc 2.36 ref 2.02
+    c8 f465
+      board   L2 +1.2s motorcycle #209 2.5m TTCc 2.07 ref 1.75
+      v2_256  L2 +0.0s motorcycle #357 4.1m TTCc 1.56 ref 1.63
+    c11 f240
+      board   L1 +0.0s bus #255 10.9m TTCc 1.30 ref 2.27
+      v2_256  -
+    c11 f363
+      board   -
+      v2_256  L1 +0.0s car #440 10.2m TTCc 2.01 ref 2.39
+    c11 f398
+      board   -
+      v2_256  L2 +0.0s car #446 4.2m TTCc 1.96 ref 1.62
+    c11 f430
+      board   L1 +0.4s car #265 4.6m TTCc 1.57 ref -
+      v2_256  L2 +0.0s car #450 4.1m TTCc 1.88 ref 1.65
+    c17 f265
+      board   L1 +0.0s motorcycle #488 2.8m TTCc 2.72 ref 2.03
+      v2_256  -
+    c18 f111
+      board   L1 +0.0s car #532 6.1m TTCc 2.01 ref 2.37
+      v2_256  -
+== 1119_m0_recorder_256 (3857 frames)
+  arm      boxes_per_frame         tracks    cipv_frames       switches  class_changes width_step_med width_step_p90    width_jumps      l1_frames      l2_frames      l1_onsets      l2_onsets
+  board             3.056            477           2631             85             95          0.025          0.127             88             76             34              6              4
+  v2_256            3.012            464           2607             85            105          0.024          0.127            102             69             38              7              4
+  events (onsets within 2 s; offset from the first onset):
+    c2 f125
+      board   L1 +0.0s car #106 8.2m TTCc 2.86 ref 1.97
+      v2_256  L1 +0.2s motorcycle #93 6.0m TTCc 1.28 ref 1.54
+    c3 f289
+      board   -
+      v2_256  L1 +0.0s car #229 13.5m TTCc 2.29 ref 1.51
+    c3 f386
+      board   L1 +0.0s motorcycle #260 2.2m TTCc 2.59 ref 2.37
+      v2_256  -
+    c6 f55
+      board   L2 +0.4s motorcycle #380 8.5m TTCc 1.44 ref 1.52
+      v2_256  L2 +0.0s motorcycle #355 10.0m TTCc 2.22 ref 1.35
+    c6 f190
+      board   L1 +0.2s car #384 7.8m TTCc 2.11 ref 1.26
+      v2_256  L1 +0.0s car #363 9.2m TTCc 2.65 ref 2.01
+    c6 f381
+      board   -
+      v2_256  L1 +0.0s car #415 18.1m TTCc 2.17 ref 5.21
+    c7 f65
+      board   L2 +0.0s car #484 8.4m TTCc 1.65 ref 1.37
+      v2_256  L2 +0.0s car #451 8.8m TTCc 1.54 ref 1.39
+    c7 f228
+      board   L1 +0.0s car #524 8.7m TTCc 2.53 ref 2.40
+      v2_256  L1 +0.7s car #482 6.5m TTCc 2.64 ref 2.36
+    c8 f100
+      board   L2 +0.0s car #540 3.5m TTCc 1.71 ref 1.52
+      v2_256  L2 +0.0s car #496 3.5m TTCc 1.83 ref 1.54
+    c8 f118
+      board   L2 +0.0s car #560 3.3m TTCc 1.06 ref 1.22
+      v2_256  L2 +0.0s car #513 3.3m TTCc 1.01 ref 1.00
+== 1121_m2_tracker_192 (3653 frames)
+  arm      boxes_per_frame         tracks    cipv_frames       switches  class_changes width_step_med width_step_p90    width_jumps      l1_frames      l2_frames      l1_onsets      l2_onsets
+  board             2.557            418           1692             80             36          0.047          0.163             76             22              0              3              0
+  v2_256            4.448            677           1936            112             39          0.049          0.205            155              8              4              1              1
+  events (onsets within 2 s; offset from the first onset):
+    c2 f65
+      board   L1 +0.0s motorcycle #41 8.7m TTCc 1.86 ref 12.19
+      v2_256  L1 +0.3s motorcycle #87 7.3m TTCc 3.00 ref 8.62
+    c2 f253
+      board   L1 +0.0s person #76 5.1m TTCc 2.07 ref -
+      v2_256  -
+    c5 f168
+      board   -
+      v2_256  L2 +0.0s motorcycle #505 1.6m TTCc 1.10 ref -
+    c7 f339
+      board   L1 +0.0s car #409 9.9m TTCc 2.69 ref 3.05
+      v2_256  -
+== 1121_m2_tracker_256 (3222 frames)
+  arm      boxes_per_frame         tracks    cipv_frames       switches  class_changes width_step_med width_step_p90    width_jumps      l1_frames      l2_frames      l1_onsets      l2_onsets
+  board             3.250            455           1927             70             25          0.027          0.113             47             32              8              4              1
+  v2_256            3.165            439           2053             80             31          0.030          0.118             53             36             11              6              1
+  events (onsets within 2 s; offset from the first onset):
+    c3 f9
+      board   L2 +0.0s motorcycle #92 3.4m TTCc 1.89 ref 1.57
+      v2_256  L2 +0.0s motorcycle #82 3.4m TTCc 1.66 ref 1.38
+    c4 f265
+      board   -
+      v2_256  L1 +0.0s motorcycle #196 4.7m TTCc 2.73 ref -
+    c5 f390
+      board   L1 +0.0s car #253 5.3m TTCc 2.28 ref 2.00
+      v2_256  L1 +0.1s car #228 4.9m TTCc 2.83 ref 2.14
+    c7 f177
+      board   L1 +0.0s car #425 5.7m TTCc 2.03 ref 2.13
+      v2_256  L1 +0.0s car #399 5.5m TTCc 2.48 ref 2.12
+    c8 f20
+      board   L1 +0.0s car #488 3.9m TTCc 2.04 ref 1.70
+      v2_256  L1 +0.0s car #461 3.9m TTCc 1.91 ref -
+    c8 f375
+      board   -
+      v2_256  L1 +0.0s person #516 8.7m TTCc 2.76 ref -
