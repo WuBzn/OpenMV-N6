@@ -77,6 +77,11 @@ LONG_SEGMENTS = [
      [(c, 0, 600) for c in range(1, 10)], "1119 192 model, c1-9"),
     ("L9_1119-192_c10-18", V + "1119_m0_recorder_192",
      [(c, 0, 600) for c in range(10, 19)], "1119 192 model, c10-18"),
+    # 2026-11-30 board run of m6_warning_256: the drive only (parked facing a
+    # plant until c3 f230, the garage wall in c13 cut).
+    ("B1_1130_board_m6_drive", V + "1130_m6_warning_256",
+     [(3, 230, 487)] + [(c, 0, 600) for c in range(4, 13)],
+     "1130 board run (M6 on the N6): the whole drive"),
 ]
 _M6 = w.load_m6()
 WARN_K, WARN_TTC = _M6.WARN_K, _M6.WARN_TTC_SECONDS

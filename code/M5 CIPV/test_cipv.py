@@ -90,18 +90,38 @@ class EgoMotionTests(unittest.TestCase):
     def test_horizon_starts_at_the_reference(self):
         self.assertEqual(m5.EgoMotion().horizon, m5.HORIZON_V0_PX)
 
-    def test_horizon_follows_a_sagging_mount(self):
-        # 1119: the car boxes put the horizon ~75 px above the 1121 one.
+    def test_first_car_boxes_set_the_horizon(self):
+        # 1130: the mount put the horizon ~100 px above the 1121 start value;
+        # stepping 0.5 px per box took 41 s of driving to get there.
+        motion = m5.EgoMotion()
+        motion.step(self.cars(120.0), m5.TTCManager(), [], WIDTH, HEIGHT)
+        self.assertLess(abs(motion.horizon - 120.0), 1.0)
+
+    def test_the_seed_is_a_median(self):
+        # 1130 c3: the first box read 202, the next ones 98-122.
         motion, ttc = m5.EgoMotion(), m5.TTCManager()
-        cars = self.cars(145.0)
-        steps = 0
-        while motion.horizon > 145.5:
+        odd, good = self.cars(200.0)[0], self.cars(120.0)[0]
+        for item in (odd, good, good):
+            motion.step([item], ttc, [], WIDTH, HEIGHT)
+        self.assertLess(abs(motion.horizon - 120.0), 1.0)
+
+    def test_horizon_follows_a_sagging_mount(self):
+        # 1119: 147 falling to 131 during the trip. After the seed each box
+        # moves the horizon by one step.
+        motion, ttc = m5.EgoMotion(), m5.TTCManager()
+        cars = self.cars(147.0)
+        while len(motion.horizon_seed) < m5.HORIZON_SEED_BOXES:
             motion.step(cars, ttc, [], WIDTH, HEIGHT)
-            steps += 1
-        self.assertLess(steps * len(cars) * m5.HORIZON_STEP_PX, 76.0)
+        self.assertLess(abs(motion.horizon - 147.0), 1.0)
+        cars = self.cars(131.0)
+        before = motion.horizon
+        motion.step(cars, ttc, [], WIDTH, HEIGHT)
+        self.assertAlmostEqual(before - motion.horizon, len(cars) * m5.HORIZON_STEP_PX)
+        for _ in range(10):
+            motion.step(cars, ttc, [], WIDTH, HEIGHT)
         for _ in range(20):  # Then it stays within a step of the median.
             motion.step(cars, ttc, [], WIDTH, HEIGHT)
-            self.assertLess(abs(motion.horizon - 145.0), len(cars) * m5.HORIZON_STEP_PX)
+            self.assertLess(abs(motion.horizon - 131.0), len(cars) * m5.HORIZON_STEP_PX)
 
     def test_side_views_and_other_classes_are_ignored(self):
         motion = m5.EgoMotion()

@@ -51,9 +51,9 @@ CIPV (docs/FCW_TTC_design.md 5.6): on a flat road the bottom row v_b of a
 box is FOCAL_PX * CAMERA_HEIGHT_M / Z below the horizon, so a pixel there is
 CAMERA_HEIGHT_M / (v_b - horizon) metres wide, for any class, and at least
 the class's narrowest width over the box width. A car seen from behind has
-v_b = horizon + (CAMERA_HEIGHT_M / car width) w, so the horizon is kept as the
-running median of v_b - 0.445 w over such boxes; it follows the mount when it
-sags (by degrees between trips). The path's centre column (path_u, where
+v_b = horizon + (CAMERA_HEIGHT_M / car width) w, so the horizon is the median
+of v_b - 0.445 w over the first such boxes, then their running median; it
+follows the mount as it sags. The path's centre column (path_u, where
 the ego heads) is the running median of the focus of expansion of approached
 vehicles while driving straight; it changes with the mount too. Positions
 come from the latest detection box, never the Kalman prediction. A track is
@@ -187,13 +187,18 @@ PATH_MAX_OFFSET_PX = 150.0  # and samples this close to the estimate.
 # camera is 0.78 m high with a 1.75 m car.
 HORIZON_CAR_RATIO = 0.445
 CAMERA_HEIGHT_M = 0.78
-# Horizon: the running median of v_b - HORIZON_CAR_RATIO w over car boxes seen
-# from behind (h / w >= HORIZON_MIN_ASPECT), moved by HORIZON_STEP_PX per box.
-# The mount sags between and during trips (1121 road: 219-225 per clip; 1119:
-# 147 falling to 131). The accelerometer's tilt cannot give it: on the road
-# acc_z holds -0.3 g for seconds while accelerating, and the 1121 trip's
-# 30 s average still wandered by 100 px.
-HORIZON_V0_PX = 220.0     # At power-up (1121 road trip).
+# Horizon: v_b - HORIZON_CAR_RATIO w of car boxes seen from behind
+# (h / w >= HORIZON_MIN_ASPECT). The first HORIZON_SEED_BOXES set it to their
+# median; after that it is their running median, moved by HORIZON_STEP_PX per
+# box. The mount differs per trip (1121 road ~220, 1119 ~136, 1130 ~120) and
+# sags during one (1119: 147 falling to 131). Stepping from a fixed start took
+# 41 s of driving to come within 8 px on 1130, and a car read wrong meanwhile
+# gave a false level 1 (c4 f4); the seed's median was within 8 px after 3
+# boxes. The accelerometer's tilt cannot give it: on the road acc_z holds
+# -0.3 g for seconds while accelerating, and the 1121 trip's 30 s average
+# still wandered by 100 px.
+HORIZON_V0_PX = 220.0     # Until the first car box (1121 road trip).
+HORIZON_SEED_BOXES = 20
 HORIZON_STEP_PX = 0.5
 HORIZON_MIN_WIDTH_PX = 30
 HORIZON_MIN_ASPECT = 0.65
@@ -802,6 +807,14 @@ def ttc_params():
 
 # ---- Ego motion (the IMU part of M3 that M5 needs) ----------------------------
 
+def median(values):
+    ordered = sorted(values)
+    middle = len(ordered) // 2
+    if len(ordered) % 2:
+        return ordered[middle]
+    return (ordered[middle - 1] + ordered[middle]) / 2.0
+
+
 class EgoMotion:
     """The horizon row (from car boxes), the heading column path_u (from
     approached vehicles) and the yaw rate (from the gyro).
@@ -812,6 +825,7 @@ class EgoMotion:
 
     def __init__(self):
         self.horizon = HORIZON_V0_PX
+        self.horizon_seed = []  # The first HORIZON_SEED_BOXES samples.
         self.path_u = PATH_U0_PX
         self.yaw_left = 0.0  # rad/s, averaged (see step())
         self.yaw_t_ms = None
@@ -838,7 +852,11 @@ class EgoMotion:
             if track.class_id != CAR or w < HORIZON_MIN_WIDTH_PX or h < HORIZON_MIN_ASPECT * w \
                     or y + h > frame_height - TTC_EDGE_PX:
                 continue
-            if y + h - ratio * w > self.horizon:
+            sample = y + h - ratio * w
+            if len(self.horizon_seed) < HORIZON_SEED_BOXES:
+                self.horizon_seed.append(sample)
+                self.horizon = median(self.horizon_seed)
+            elif sample > self.horizon:
                 self.horizon += HORIZON_STEP_PX
             else:
                 self.horizon -= HORIZON_STEP_PX
@@ -1079,6 +1097,7 @@ def cipv_params():
         "camera_height_m": CAMERA_HEIGHT_M,
         "horizon_car_ratio": HORIZON_CAR_RATIO,
         "horizon_v0_px": HORIZON_V0_PX,
+        "horizon_seed_boxes": HORIZON_SEED_BOXES,
         "horizon_step_px": HORIZON_STEP_PX,
         "horizon_min_width_px": HORIZON_MIN_WIDTH_PX,
         "horizon_min_aspect": HORIZON_MIN_ASPECT,

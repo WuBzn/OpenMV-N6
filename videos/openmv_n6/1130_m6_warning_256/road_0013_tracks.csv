@@ -1,0 +1,1 @@
+frame,t_ms,track_id,class_id,confirmed,matched,kf_x,kf_y,kf_w,kf_h,det_x,det_y,det_w,det_h,det_score,ell,lambda,sigma_lambda,ttc_scale,scale_status,ttc_ready,in_path,gap_m,range_m,is_cipv
