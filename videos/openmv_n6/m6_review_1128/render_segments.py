@@ -82,6 +82,11 @@ LONG_SEGMENTS = [
     ("B1_1130_board_m6_drive", V + "1130_m6_warning_256",
      [(3, 230, 487)] + [(c, 0, 600) for c in range(4, 13)],
      "1130 board run (M6 on the N6): the whole drive"),
+    # The same drive with the horizon seeded from the first 20 car boxes
+    # (2026-11-30); the B1 video was rendered before, as the board ran it.
+    ("B2_1130_horizon_seed_drive", V + "1130_m6_warning_256",
+     [(3, 230, 487)] + [(c, 0, 600) for c in range(4, 13)],
+     "1130 drive, horizon from the first 20 car boxes"),
 ]
 _M6 = w.load_m6()
 WARN_K, WARN_TTC = _M6.WARN_K, _M6.WARN_TTC_SECONDS
