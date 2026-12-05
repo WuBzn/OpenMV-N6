@@ -5,7 +5,7 @@
 | 檔案 | 在哪裡執行 | 模型（ROMFS） |
 |---|---|---|
 | [m1_recorder_192.py](m1_recorder_192.py) | N6 | `/rom/yolo_model_192x192.bin`：畫面縮小 3.33 倍，上下補黑邊 |
-| [m1_recorder_256.py](m1_recorder_256.py) | N6 | `/rom/yolo_model_256x160.bin`：畫面縮小 2.5 倍，不補黑邊（v2 匯出，見 [export_256x160](../../training/model_02_256/export_256x160/README.md)） |
+| [m1_recorder_256.py](m1_recorder_256.py) | N6 | `/rom/yolo_model_256x160.bin`：畫面縮小 2.5 倍，不補黑邊。目前是 model_04（2026-12-05，見 [export_256x160](../../training/model_04/export_256x160/README.md)），匯出方式沿用 [model_02 的 v2](../../training/model_02_256/export_256x160/README.md) |
 
 兩個檔案只差在模型。模型檔在 [deploy/openmv_n6/](../../deploy/openmv_n6/)，兩個模型的輸出都是 float `[1, 10, N]`，框是模型輸入的像素座標（192 版 N = 756，256 版 N = 840）。預過濾門檻 0.3，Soft-NMS 門檻 0.1。
 

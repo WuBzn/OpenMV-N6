@@ -1,6 +1,6 @@
 # model_03 匯出成 256×160 int8（N6 NPU）
 
-把 `../my_model_03.pt` 匯出成給 OpenMV N6 用的 int8 模型。`my_model_03.pt` 是工作站上 `runs/detect/v8n_256/weights/best.pt`，2026-12-04 訓練，YOLOv8n、imgsz 256、150 epochs。匯出的做法和 model_02 的 v2 完全相同（見 [model_02 匯出說明](../../model_02_256/export_256x160/README.md) 的「v2」）。轉好的檔案已經取代 [deploy/openmv_n6/yolo_model_256x160.bin](../../../deploy/openmv_n6/yolo_model_256x160.bin)，檔名沒變，所以 M1–M6 的板上程式都不用改，只要重新寫入 ROMFS。舊的 model_02 v2 可以從 git 取回（commit `d7acfa7`）。
+把 `../my_model_03.pt` 匯出成給 OpenMV N6 用的 int8 模型。`my_model_03.pt` 是工作站上 `runs/detect/v8n_256/weights/best.pt`，2026-12-04 訓練，YOLOv8n、imgsz 256、150 epochs。匯出的做法和 model_02 的 v2 完全相同（見 [model_02 匯出說明](../../model_02_256/export_256x160/README.md) 的「v2」）。轉好的檔案曾經取代 [deploy/openmv_n6/yolo_model_256x160.bin](../../../deploy/openmv_n6/yolo_model_256x160.bin)，2026-12-05 再被 [model_04](../../model_04/export_256x160/README.md) 取代，model_03 的版本在 commit `1e301d0`。檔名沒變，所以 M1–M6 的板上程式都不用改，只要重新寫入 ROMFS。舊的 model_02 v2 可以從 git 取回（commit `d7acfa7`）。
 
 ## 檔案
 
