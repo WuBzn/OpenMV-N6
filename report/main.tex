@@ -1,0 +1,360 @@
+% Project report, at most 10 pages including references.
+% Compiles with the Overleaf default compiler (pdfLaTeX).
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=2.5cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath}
+\usepackage{newtxtext,newtxmath}
+\usepackage{graphicx}
+\graphicspath{{figures/}}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\setlist{nosep,leftmargin=1.6em}
+\usepackage{titlesec}
+\titlespacing*{\section}{0pt}{12pt plus 2pt minus 2pt}{5pt}
+\titlespacing*{\subsection}{0pt}{8pt plus 2pt minus 2pt}{3pt}
+\setlength{\textfloatsep}{12pt plus 2pt minus 2pt}
+\setlength{\floatsep}{10pt plus 2pt minus 2pt}
+\setlength{\intextsep}{10pt plus 2pt minus 2pt}
+% Floats stay with the text ([!htb], no float pages). If a page of floats is
+% still needed, start it at the top instead of spreading the floats over it.
+\makeatletter
+\setlength{\@fptop}{0pt}
+\setlength{\@fpsep}{12pt}
+\setlength{\@fpbot}{0pt plus 1fil}
+\makeatother
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\usepackage{cite}
+\usepackage[hidelinks]{hyperref}
+
+\title{\textbf{A Forward Collision Warning System for Motorcycles on the OpenMV N6: Time-to-Collision Estimation from Monocular Detection and Box Scale Change}}
+\author{Bing-Chen Wu (B12901142)\\
+  \small Department of Electrical Engineering, National Taiwan University\\
+  \small Advisor: Prof.\ Tzi-Dar Chiueh}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+% ============================================================ Abstract
+\begin{abstract}
+\noindent
+Forward collision warning (FCW) is available in many cars, but few systems are designed for motorcycles. This project implements a complete FCW system for motorcycles, for use by day and at night, on a single camera board, the OpenMV N6. The board detects road users with a quantized YOLOv8n network and tracks them with a method based on SORT. For each object, an extended Kalman filter estimates the time-to-collision (TTC) from the growth of the detection box, without the distance or the vehicle width. The system then selects the closest vehicle in the riding path and issues a two-level warning. It runs at 6.9--8.0 frames per second on the road, including video recording. Retraining the detector on about 6,000 images recorded by the board raised its test mAP50 from 0.351 to 0.528, and from 0.279 to 0.588 at night. In garage tests, all six approaches to a parked car triggered both warning levels, and the TTC estimate followed the reference with a median delay of 0.1~s. The system was then evaluated on 125~minutes of riding, 58 of them at night. Path selection and the warning logic reduced 1,212 objects with a short estimated TTC to 78 warnings, of which 52 were for a vehicle ahead that the motorcycle was closing in on.
+
+\medskip
+\noindent\textbf{Keywords:} forward collision warning, time-to-collision, embedded vision, object detection, multi-object tracking, motorcycle safety
+\end{abstract}
+
+% ============================================================ 1
+\section{Introduction}
+Motorcycle crashes account for about 60\% of road deaths in Taiwan, according to a 2024 statement by the Minister of Transportation and Communications~\cite{taipeitimes2024}. In cars, warning the driver early enough to brake is known to help: in police-reported crashes from 22 U.S.\ states, FCW alone reduced the rate of rear-end striking crashes by 27\%~\cite{cicchino2017}.
+
+Motorcyclists rarely benefit from such systems. Driver assistance is mostly made for cars and often depends on expensive sensors such as radar and lidar~\cite{lim2020thesis}. A motorcycle also poses its own problems. It passes close to other vehicles, so many nearby objects are not in its path. The camera shakes, and its angle differs from one installation to the next.
+
+This project builds an FCW system on one small camera board, the OpenMV N6, so that no phone or computer is needed while riding. The system is designed for urban roads, by day and at night, at closing speeds up to 30~km/h. The same detector, parameters and warning rules are used in both conditions. Automatic braking is out of scope. The main contributions are:
+\begin{itemize}
+  \item a motorcycle FCW system in which detection, tracking, TTC estimation, lead-vehicle selection and warning all run on one microcontroller board;
+  \item an estimator of $1/\mathrm{TTC}$ and its uncertainty that uses only the change in box width;
+  \item a riding path and a narrower warning zone sized for a motorcycle, with the camera angle estimated while riding;
+  \item an evaluation on 125~minutes of urban riding, by day and at night, in which every warning was reviewed.
+\end{itemize}
+
+% ============================================================ 2
+\section{Related Work}
+\textbf{TTC from one camera.} Lee showed that the visual expansion of an approaching object gives the time to collision without its distance or speed~\cite{lee1976}. For driving, Dagan et al.\ computed TTC directly from the size and position of vehicles in the image~\cite{dagan2004}. The alternative is to estimate the range first. Stein et al.\ analyzed how the imaging geometry limits the accuracy of range from one camera~\cite{stein2003}. On a flat road, the range error grows with the square of the distance, and a change in camera pitch adds to it. This project therefore uses the box scale for TTC, and uses range only to decide which object is in the path and closest.
+
+\textbf{FCW on small computers and motorcycles.} Phillips et al.\ combined detection, tracking and state estimation to predict collision risk at over 5~Hz on a gaming laptop with a webcam~\cite{phillips2019}. The closest work is by Lim et al., who detect vehicles with YOLO, convert the box width to a distance using an assumed vehicle width, and divide it by the estimated speed~\cite{lim2018}. Their experiments ran on a desktop graphics card and were evaluated on an 11-second video~\cite{lim2020thesis}. In the present project, all computation runs on the motorcycle, and the TTC needs no assumed width.
+
+\textbf{Detection and tracking.} The detector is YOLOv8n, the smallest version of YOLOv8~\cite{yolov8}. Soft non-maximum suppression (Soft-NMS) lowers the scores of overlapping boxes instead of deleting them, which helps when vehicles partly hide each other~\cite{bodla2017}. Tracking builds on SORT, which combines a Kalman filter with Hungarian matching on box overlap~\cite{bewley2016}.
+
+% ============================================================ 3
+\section{System Design}
+
+\subsection{Hardware and Pipeline}
+The OpenMV N6 is built around the STM32N6 microcontroller, which has an Arm Cortex-M55 processor at up to 800~MHz and a neural network accelerator with 600 billion operations per second~\cite{stm32n6}. The camera image is 640$\times$400 pixels, and an inertial measurement unit (IMU) measures the yaw rate. Figure~\ref{fig:pipeline} shows the pipeline. Every frame passes through all modules in order, and the board also records the video and all data to an SD card.
+
+\begin{figure}[!htb]
+  \centering
+  \begin{tikzpicture}[node distance=3.5mm, >=Stealth,
+      box/.style={draw, rounded corners=2pt, align=center, minimum height=10mm, font=\footnotesize}]
+    \node[box]                   (cam)  {Camera\\640$\times$400};
+    \node[box, right=of cam]     (det)  {YOLOv8n\\256$\times$160 int8};
+    \node[box, right=of det]     (trk)  {SORT\\tracking};
+    \node[box, right=of trk]     (ttc)  {TTC estimation\\from box width};
+    \node[box, right=of ttc]     (cipv) {CIPV\\selection};
+    \node[box, right=of cipv]    (warn) {Warning logic\\level 0/1/2};
+    \node[box, below=6mm of ttc] (imu)  {IMU\\yaw rate};
+    \draw[->] (cam) -- (det);
+    \draw[->] (det) -- (trk);
+    \draw[->] (trk) -- (ttc);
+    \draw[->] (ttc) -- (cipv);
+    \draw[->] (cipv) -- (warn);
+    \draw[->] (imu) -| (cipv);
+  \end{tikzpicture}
+  \caption{System pipeline. Every step runs on the OpenMV N6 for each frame. CIPV: closest in-path vehicle.}
+  \label{fig:pipeline}
+\end{figure}
+
+\subsection{Detection and Tracking}
+The detector recognizes six classes: bicycle, bus, car, motorcycle, person and truck. Its 256$\times$160 input has the same shape as the camera image, and the network is quantized to 8-bit integers (int8) for the accelerator. The training images recorded by the N6 were labeled automatically by a larger model, YOLO11x. At night it missed many motorcycles of which only the tail light was visible, so suspicious night labels were reviewed and corrected with the help of Claude, an AI model. The test set was corrected by hand.
+
+Each tracked object has a Kalman filter that predicts its box in the next frame, and the Hungarian algorithm matches predictions to detections. A track is confirmed after two consecutive matches and deleted after more than three consecutive misses. All vehicle classes share one matching group, so a track survives when the detector changes the label of a distant motorcycle to bicycle or car.
+
+\subsection{Time-to-Collision from Box Width}
+For a pinhole camera with focal length $f$, an object of real width $W$ at distance $Z$ has an image width $w=fW/Z$. If $W$ is constant, the inverse of the TTC follows from the image width alone:
+\begin{equation}
+  \lambda \equiv \frac{1}{\mathrm{TTC}} = -\frac{\dot{Z}}{Z} = \frac{d(\ln w)}{dt} .
+  \label{eq:scale}
+\end{equation}
+Neither the distance nor the camera pitch is needed. Estimating $\lambda$ instead of the TTC also avoids a singularity, because $\lambda$ is simply zero at a constant distance.
+
+An extended Kalman filter with state $[\ell,\lambda]$, where $\ell=\ln w$, runs for every track. At a constant closing speed $\dot{\lambda}=\lambda^2$, and the prediction step uses the exact solution:
+\begin{equation}
+  \ell_{k+1} = \ell_k - \ln(1-\lambda_k\Delta t), \qquad
+  \lambda_{k+1} = \frac{\lambda_k}{1-\lambda_k\Delta t} .
+  \label{eq:ekf}
+\end{equation}
+In simulated approaches at 20~km/h, this model was 0.02~s late (median), whereas a model with constant $\lambda$ was 0.25~s late. The measurement is the logarithm of the detected width, with a noise of about one network input pixel. Widths of boxes cut by the image edge and sudden outliers are not used. A new filter may trigger a warning only after it has run for 1~s.
+
+\subsection{Lead-Vehicle Selection}
+A short TTC is dangerous only if the object is in the rider's path. This module selects the closest in-path vehicle (CIPV).
+
+\textbf{Camera angle.} On a flat road, the bottom edge of a car box lies below the horizon by an amount proportional to the box width. The horizon is therefore estimated from the car boxes while riding. The path center is estimated from the point from which approaching vehicles appear to expand.
+
+\textbf{Riding path.} The range $R$ of an object comes from its ground contact point and the horizon. The path has a half-width of $0.9+\min(0.01R,\,0.3)$~m and bends with the yaw rate in a turn. Only its middle third, the warning zone, can raise a warning, because a rider can pass beside an object that covers only the edge of the path.
+
+\textbf{Choice.} The closest object becomes the CIPV, with priority for objects in the warning zone. Another object must be closer for 0.3~s before it takes over, unless it is at least 30\% closer, as when a vehicle cuts in.
+
+\subsection{Warning Logic}
+A warning uses the conservative value $\lambda_c=\lambda-\sigma_\lambda$, where $\sigma_\lambda$ is the standard deviation estimated by the filter:
+\begin{equation}
+  \text{Level 1 (caution): } 1/\lambda_c < 3~\mathrm{s}, \qquad
+  \text{Level 2 (warning): } 1/\lambda_c < 2~\mathrm{s}, \qquad \lambda_c>0 .
+  \label{eq:warn}
+\end{equation}
+To raise the level, the condition must hold for 0.2~s. The level drops after the condition has been false for 0.5~s, and each level lasts at least 1~s. The board shows the level with its LED.
+
+% ============================================================ 4
+\section{Experiments and Results}
+
+\subsection{Data and Method}
+Table~\ref{tab:data} lists the data. All garage tests and rides were recorded by the board on the motorcycle. They were then evaluated by running the detector on the recorded frames, followed by the same module code as on the board. In a road test of 5,649 frames, the code version used on that ride reproduced every tracking, TTC, selection and warning output of the board from the logged detections, so the two are not distinguished below. The detector reads the compressed recording instead of the raw image, so single boxes can differ slightly from those on the board. Unless stated otherwise, the final detector (model\_04) is used. Two one-minute clips, recorded while parked to adjust the camera, were left out.
+
+\begin{table}[!htb]
+  \centering\small
+  \caption{Experimental data}
+  \label{tab:data}
+  \begin{tabular}{lll}
+    \toprule
+    Purpose & Content & Amount \\
+    \midrule
+    Detector (train / val / test) & Day and night images & 6,533 / 930 / 361 images \\
+    Garage, stationary & Car at 6~m, motorcycle at 7~m & 3,726 frames \\
+    Garage, approaches & 6 car, 5 motorcycle, 2 ridden-motorcycle runs & 5,692 frames \\
+    Road & 6 daytime rides and 2 night rides & 60,530 frames, 125.4 min \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The reference TTC is a straight-line fit to $\ln w$ over $\pm0.35$~s around each frame. It also uses future frames, so it has no filter delay, but it is computed from the same boxes and is \textbf{not independent ground truth}. License plates in the figures are blurred.
+
+\subsection{Detection by Day and at Night}
+\label{sec:det-result}
+Table~\ref{tab:det} compares three detectors with the same architecture and different training data on the same test images. The main measure, mAP50, is the mean average precision over all classes when a box counts as correct at 50\% overlap. None of the original 548 images was taken with the present camera setup. Adding road images from the N6 (model\_03) gave most of the gain. Adding mostly night images (model\_04) then improved the night result from 0.547 to 0.588 and the overall precision from 0.595 to 0.639. From the original to the final detector, mAP50 rose from 0.359 to 0.535 by day and from 0.279 to 0.588 at night.
+
+\begin{table}[!htb]
+  \centering\small
+  \caption{Test results of the int8 models at the on-board input size (256$\times$160). The test set has 307 day images (1,190 objects) and 54 night images (97 objects). Precision (P) and recall (R) use a score threshold of 0.3.}
+  \label{tab:det}
+  \begin{tabular}{lrrrrrrr}
+    \toprule
+     & Training & \multicolumn{3}{c}{mAP50} & mAP50--95 & P & R \\
+    \cmidrule(lr){3-5}
+    Model & images & all & day & night & all & all & all \\
+    \midrule
+    model\_02 (original data)       & 548   & 0.351 & 0.359 & 0.279 & 0.205 & 0.562 & 0.490 \\
+    model\_03 (+ N6 road images)    & 4,459 & 0.519 & 0.531 & 0.547 & 0.346 & 0.595 & 0.654 \\
+    model\_04 (+ Dec.\ 5 night and day) & 6,533 & 0.528 & 0.535 & 0.588 & 0.337 & 0.639 & 0.651 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Table~\ref{tab:class} gives the result for each class. Cars and motorcycles, the two most common classes, are detected best. Bicycles, persons and trucks improved the most.
+
+\begin{table}[!htb]
+  \centering\small
+  \caption{Test mAP50 for each class (int8 models)}
+  \label{tab:class}
+  \begin{tabular}{lrrrrrr}
+    \toprule
+     & Car & Motorcycle & Person & Bicycle & Bus & Truck \\
+    \midrule
+    Objects   & 658   & 285   & 206   & 57    & 41    & 40 \\
+    model\_02 & 0.622 & 0.563 & 0.222 & 0.127 & 0.437 & 0.132 \\
+    model\_03 & 0.745 & 0.666 & 0.398 & 0.337 & 0.523 & 0.447 \\
+    model\_04 & 0.739 & 0.673 & 0.426 & 0.372 & 0.473 & 0.487 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{TTC Estimation and Warnings in the Garage}
+\label{sec:ttc-result}
+In the stationary tests the true $\lambda$ is zero. The root-mean-square value of the estimate was 0.06~s$^{-1}$ for the car and 0.08~s$^{-1}$ for the motorcycle, below the uncertainty reported by the filter (0.13 and 0.18~s$^{-1}$). No warning was issued in these 3,726 frames.
+
+Table~\ref{tab:garage} gives the results of the approach tests with model\_02, as logged on the board during the tests, and with the final detector. For cars, the delay of the estimate behind the reference fell from 0.2 to 0.1~s with the final detector, and all six runs reached Level~2 instead of five. The median reference TTC was 1.7~s at Level~1 (2.1~s with model\_02) and 1.4~s at Level~2. Figure~\ref{fig:ttc}(a) shows one of these runs. In all garage runs together, three more warnings came from other objects in front of the camera: a person, a parked motorcycle and a parked car.
+
+\begin{table}[!htb]
+  \centering\small
+  \caption{Garage approach tests. The delay is the time shift that best aligns the estimate with the reference. The first detection distance is converted from the box width.}
+  \label{tab:garage}
+  \begin{tabular}{lrrrr}
+    \toprule
+     & \multicolumn{2}{c}{Parked car (6 runs)} & \multicolumn{2}{c}{Parked motorcycle (5 runs)} \\
+    \cmidrule(lr){2-3}\cmidrule(lr){4-5}
+     & model\_02 & model\_04 & model\_02 & model\_04 \\
+    \midrule
+    First detection                        & 21--25 m    & 20--27 m    & 9--16 m    & 3--8 m \\
+    Median delay of $\lambda$              & 0.2 s       & 0.1 s       & 0.2 s      & -- \\
+    Runs with a warning                    & 6           & 6           & 3          & 0 \\
+    Runs reaching Level 2                  & 5           & 6           & 3          & 0 \\
+    Range at the first warning             & 9.7--13.6 m & 8.4--10.8 m & 5.0--8.3 m & -- \\
+    Reference TTC at the first warning     & 1.5--2.3 s  & 1.3--2.3 s  & 0.8--1.0 s & -- \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+For motorcycles in the garage the final detector was worse. It recognized parked motorcycles too late to warn, and it also missed both runs toward a ridden motorcycle, which model\_02 had warned for. A possible cause is the training data. The 475 garage images have automatic labels, which often mark a close motorcycle as a car or a person, or miss it. These labels should be corrected before the next training. On the road, the same detector does recognize motorcycles ahead, as the next section shows.
+
+\begin{figure}[!htb]
+  \centering
+  \includegraphics[width=\linewidth]{ttc_approach.pdf}
+  \caption{Estimated $1/\mathrm{TTC}$ in three approaches with the final detector. Vertical lines mark the Level~1 (L1) and Level~2 (L2) warnings. The shaded band is one standard deviation. In (b), the TTC condition was met about 0.9~s before the warning, but the motorcycle was still outside the warning zone.}
+  \label{fig:ttc}
+\end{figure}
+
+\subsection{Warnings on the Road by Day and at Night}
+\label{sec:warn-result}
+Table~\ref{tab:road} follows the objects through the system in eight rides. In 125.4~minutes, 1,212 objects met the TTC condition $1/\lambda_c<3$~s in at least one frame. Only 323 of them were also the closest object in the path at that time, and 78 remained after the warning zone and the persistence. This is one warning every 1.8~minutes by day and every 1.4~minutes at night. Figure~\ref{fig:examples} shows four examples, and Figure~\ref{fig:ttc}(b) and (c) show the estimate in two of the approaches.
+
+\begin{table}[!htb]
+  \centering\small
+  \caption{Objects in the eight road rides. ``Short TTC'' counts the objects that met $1/\lambda_c<3$~s, and ``in path'' those that met it as the CIPV. An object that rises from Level~1 to Level~2 is counted once, but an object that is lost and found again counts as a new track.}
+  \label{tab:road}
+  \begin{tabular}{lrrrrrr}
+    \toprule
+    Ride & Minutes & Tracks & Short TTC & In path & Warned & Level 2 \\
+    \midrule
+    Nov.\ 19, ride 1        & 8.1  & 581   & 115 & 38  & 9  & 6 \\
+    Nov.\ 19, ride 2        & 17.5 & 894   & 205 & 43  & 10 & 5 \\
+    Nov.\ 21, ride 1$^{*}$  & 8.3  & 611   & 109 & 19  & 5  & 3 \\
+    Nov.\ 21, ride 2        & 8.2  & 796   & 162 & 33  & 0  & 0 \\
+    Nov.\ 30$^{*}$          & 12.1 & 527   & 70  & 15  & 2  & 1 \\
+    Dec.\ 5, day            & 13.6 & 764   & 179 & 44  & 12 & 6 \\
+    Dec.\ 4, night          & 18.8 & 272   & 44  & 22  & 6  & 4 \\
+    Dec.\ 5, night          & 38.8 & 1,911 & 328 & 109 & 34 & 18 \\
+    \midrule
+    Day total               & 67.8 & 4,173 & 840 & 192 & 38 & 21 \\
+    Night total             & 57.6 & 2,183 & 372 & 131 & 40 & 22 \\
+    All                     & 125.4 & 6,356 & 1,212 & 323 & 78 & 43 \\
+    \bottomrule
+    \multicolumn{7}{l}{\footnotesize $^{*}$ No image of this ride was used for training.}
+  \end{tabular}
+\end{table}
+
+\begin{figure}[!htb]
+  \centering
+  \includegraphics[width=0.94\linewidth]{examples.jpg}
+  \caption{Warnings by day (top) and at night (bottom). The range and the conservative TTC are shown. The green area is the riding path, and the dark green area is the warning zone. The night images are brightened for print.}
+  \label{fig:examples}
+\end{figure}
+
+Each of the 78 warnings was classified from the recorded frames around its start (Table~\ref{tab:review}). Two thirds (52) were for a vehicle ahead that the motorcycle was closing in on, typically behind slowing traffic or at a traffic light. This share was 61\% by day and 73\% at night. Motorcycles were the most common cause (32 of 52). They were warned for at a shorter distance than cars and buses, with a median of 3.1~m instead of 7.5~m, as they are detected later. The median reference TTC at the first warning was 1.7~s for motorcycles and 2.1~s for cars and buses (available for 45 of the 52).
+
+\begin{table}[!htb]
+  \centering\small
+  \caption{Cause of the 78 road warnings}
+  \label{tab:review}
+  \begin{tabular}{lrrrr}
+    \toprule
+    Cause & Day & Night & All & Level 2 \\
+    \midrule
+    Closing in on a vehicle ahead              & 23 & 29 & 52 & 29 \\
+    \quad motorcycle                           & 15 & 17 & 32 & 19 \\
+    \quad car or bus                           & 8  & 12 & 20 & 10 \\
+    Passing a parked or next-lane vehicle      & 7  & 4  & 11 & 5 \\
+    Oncoming, crossing or turning vehicle      & 8  & 5  & 13 & 7 \\
+    Tracking or box error                      & 0  & 2  & 2  & 2 \\
+    \midrule
+    Total                                      & 38 & 40 & 78 & 43 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Effect of Each Part of the Warning Logic}
+\label{sec:ablation}
+Table~\ref{tab:ablation} repeats the eight rides with parts of the logic removed. Each part removes many warnings. Without the 0.2~s persistence, more than twice as many objects cause a warning, because a single jump in box width can look like a fast approach. The caution has a cost in time. For the 52 vehicles ahead, the first warning would come 0.3~s earlier (median) without the persistence and 0.1~s earlier without the uncertainty margin.
+
+\begin{table}[!htb]
+  \centering\small
+  \caption{Number of warned objects when parts of the warning logic are removed (eight road rides)}
+  \label{tab:ablation}
+  \begin{tabular}{lrrrr}
+    \toprule
+    Setting & Day & Night & All & Level 2 \\
+    \midrule
+    Complete logic                                        & 38  & 40  & 78  & 43 \\
+    Without the margin ($\lambda$ instead of $\lambda_c$) & 65  & 63  & 128 & 72 \\
+    Whole path as warning zone                            & 88  & 57  & 145 & 95 \\
+    Without the 0.2 s persistence                         & 94  & 81  & 175 & 99 \\
+    Without margin and persistence                        & 153 & 107 & 260 & 165 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Real-Time Performance}
+\label{sec:runtime}
+The complete system ran at 6.9--8.0 frames per second while riding. Table~\ref{tab:runtime} shows that recording the video takes about twice as long as the neural network, while TTC estimation, lead-vehicle selection and warning logic together take about 1~ms. The listed steps add up to about 97~ms of the median frame interval of 125~ms; the remaining time was not measured separately. Recording is needed for development but not in a finished product, so a higher frame rate can be expected without it. The three detectors have the same architecture, so these times also apply to the final one.
+
+\begin{table}[!htb]
+  \centering\small
+  \caption{Time per frame on the board while riding (4,288 frames of the Nov.\ 30 ride)}
+  \label{tab:runtime}
+  \begin{tabular}{lrr@{\qquad}lrr}
+    \toprule
+    Step & Median & 95th pct. & Step & Median & 95th pct. \\
+    \midrule
+    Recording (to SD card) & 58.0 ms & 92.6 ms & TTC estimation & 0.4 ms & 1.3 ms \\
+    Model inference        & 29.4 ms & 35.1 ms & CIPV selection & 0.4 ms & 1.1 ms \\
+    Tracking               & 4.4 ms  & 12.1 ms & Warning logic  & 0.1 ms & 0.2 ms \\
+    Drawing                & 2.4 ms  & 5.6 ms  & IMU reading    & 1.4 ms & 1.9 ms \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+% ============================================================ 5
+\section{Discussion}
+\textbf{Day and night.} The same detector and parameters were used in both conditions, and the share of warnings for a vehicle ahead was not lower at night than by day. Night remains the harder case for detection. Recall on the test set was 0.485 at night and 0.665 by day, and the system tracked 38 objects per minute at night compared with 62 by day.
+
+\textbf{Why the box width suits motorcycles.} The horizon position differed by about 100 pixels between rides because the angle of the camera mount changed. A TTC computed from range would inherit this error, but Equation~\eqref{eq:scale} does not contain the camera pitch. Only the in-path test depends on it, and the horizon estimate corrects it while riding.
+
+\textbf{Other warnings.} One third of the warnings (26) were not for a vehicle ahead. In 24 of these, a real vehicle came closer, but the rider was passing beside it, or the vehicle was crossing or oncoming. The system does not yet predict lateral motion. Doing so could remove many of these warnings.
+
+\textbf{Warning time.} For cars in the garage, the median reference TTC at the first warning was 1.7~s, at closing speeds of about 13--23~km/h. For comparison, the U.S.\ confirmation test for cars requires the alert at a TTC of at least 2.1~s when a stopped vehicle is approached at 72~km/h~\cite{nhtsa2013,dri2012}. Motorcycles are harder still. At a closing speed of 30~km/h, a TTC of 3~s corresponds to 25~m, where the rear of a motorcycle is only about 11~pixels wide.
+
+\textbf{Limitations.} There is no independent measurement of range or TTC. Images from the garage tests and from six of the eight rides were also used to train the final detector, and the warning parameters were tuned on some of the November recordings. The garage and road results are therefore likely to be optimistic. The night test set is small (54 images). The warnings were classified from recorded frames, not by the rider, and missed warnings were not counted. The recordings cover a few urban rides with one camera board.
+
+% ============================================================ 6
+\section{Conclusion and Future Work}
+A complete FCW system for motorcycles runs on a single microcontroller board at 6.9--8.0 frames per second, with the same method by day and at night. The box width alone gives a TTC about 0.1--0.2~s behind a reference that uses future frames. Retraining on images from the board raised the test mAP50 from 0.351 to 0.528, with the largest gain at night. In 125~minutes of riding, path selection and the warning logic reduced 1,212 objects with a short TTC to 78 warnings. Two thirds of these were for a vehicle ahead that the motorcycle was closing in on.
+
+Three steps should follow. The garage labels of motorcycles should be corrected and the detector retrained, so that motorcycles are found earlier. The lateral motion of crossing and passing vehicles should be predicted, so that fewer warnings are given for them. Finally, the TTC should be compared with an independent sensor, and a buzzer should be added and tested with riders.
+
+{\small
+\bibliographystyle{IEEEtran}
+\bibliography{refs}}
+
+\end{document}

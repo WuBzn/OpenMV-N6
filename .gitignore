@@ -19,3 +19,9 @@ node_modules/
 
 # Temporary test scripts and outputs
 /tmp/
+
+# Overleaf upload, rebuilt from report/
+/report/fcw_report.zip
+
+# Contest application forms (student ID scans, signatures)
+/晶矽獎/

@@ -1,0 +1,384 @@
+% !TEX program = xelatex
+% 專題報告大綱（學位論文式，全文含參考文獻 10 頁以內）
+% 編譯：xelatex → bibtex → xelatex → xelatex（Overleaf：Menu → Compiler → XeLaTeX）
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath}
+\usepackage{xeCJK}
+% Windows 用標楷體，Overleaf 沒有標楷體，改用 Noto Serif CJK TC
+\IfFontExistsTF{DFKai-SB}
+  {\setCJKmainfont[AutoFakeBold=2]{DFKai-SB}}
+  {\setCJKmainfont{Noto Serif CJK TC}}
+\IfFontExistsTF{Times New Roman}
+  {\setmainfont{Times New Roman}}
+  {\setmainfont{TeX Gyre Termes}}
+
+\usepackage{graphicx}
+\graphicspath{{figures/}}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\setlist{nosep,leftmargin=1.6em}
+\usepackage{caption}
+\captionsetup{font=small,labelsep=quad}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\usepackage{cite}
+\usepackage[hidelinks]{hyperref}
+
+\renewcommand{\abstractname}{摘要}
+\renewcommand{\figurename}{圖}
+\renewcommand{\tablename}{表}
+\renewcommand{\refname}{參考文獻}
+\linespread{1.2}
+
+% ---- 大綱註記：寫完正文後把 \notestrue 改成 \notesfalse，藍框和紅字就會全部消失 ----
+\newif\ifnotes
+\notestrue
+\newcommand{\plan}[2]{\ifnotes\par\smallskip\noindent
+  \colorbox{blue!7}{\parbox{\dimexpr\linewidth-2\fboxsep\relax}{\small\textbf{【#1】}#2}}\par\smallskip\fi}
+\newcommand{\todo}[1]{\ifnotes\textcolor{red!75!black}{\small\textbf{【待補】}#1}\fi}
+
+\title{\textbf{以 OpenMV N6 實作機車前方碰撞警示系統：\\單眼偵測與框尺度變化之碰撞時間估計}\\[4pt]
+\large A Forward Collision Warning System for Motorcycles on the OpenMV N6:\\
+Time-to-Collision Estimation from Monocular Detection and Box Scale Change}
+\author{吳秉宸\\ \small （系所、學號）\qquad 指導教授：（姓名）}
+\date{（繳交日期）}
+
+\begin{document}
+\maketitle
+
+% ============================================================ 摘要
+\begin{abstract}
+\plan{約 0.5 頁，含標題}{最後才寫。四到五句，依序回答：問題、方法、結果、限制。}
+\begin{itemize}
+  \item 問題：機車缺少低成本、能獨立運作的前方碰撞警示（FCW）。
+  \item 方法：在微控制器等級的 OpenMV N6 上，以單一相機完成偵測、追蹤、碰撞時間（TTC）估計、前車選擇與警示。TTC 由偵測框寬度的變化率求得，不需要距離標定。
+  \item 結果：完整系統在板上以 6.9--8.0 fps 執行；偵測模型以實拍資料重新訓練後，測試集 mAP50 由 0.351 提升到 0.528。封閉場地接近汽車時，注意警示在參考 TTC 中位數 2.1 秒發出。
+  \item 限制：尚未量測誤報率，也沒有獨立的 TTC 真值；夜間只評估偵測。
+\end{itemize}
+\noindent\textbf{關鍵詞：}前方碰撞警示、碰撞時間、嵌入式視覺、物件偵測、多目標追蹤、機車
+\end{abstract}
+
+% ============================================================ 1
+\section{緒論}
+\plan{約 1 頁}{讓讀者知道為什麼要做、要回答什麼問題、做到哪裡為止。}
+
+\subsection{背景與動機}
+\begin{itemize}
+  \item 追撞前車是機車的主要風險之一，提早警示可以多爭取反應時間。\todo{引用交通部或警政署的機車事故統計}
+  \item 汽車已普遍配備 FCW，機車則受限於成本、空間與供電。
+  \item 機車的情境和汽車不同：車身窄、會鑽行、相機支架容易晃動和下垂。
+\end{itemize}
+
+\subsection{研究問題與範圍}
+\begin{enumerate}[label=\textbf{RQ\arabic*}, leftmargin=3em]
+  \item 完整的 FCW 流程能否在 OpenMV N6 上即時執行？（第~\ref{sec:runtime}~節）
+  \item 只用偵測框的寬度變化，能否得到可用於警示的 TTC？（第~\ref{sec:ttc-result}~節）
+  \item 加入前車選擇後，能排除多少不在行進路徑上的警示？（第~\ref{sec:warn-result}~節）
+  \item 以 N6 實拍資料重新訓練，能改善多少偵測效能？（第~\ref{sec:det-result}~節）
+\end{enumerate}
+\begin{itemize}
+  \item 警示的適用範圍：白天、乾燥路面、市區直路或緩彎、相對接近速度 30~km/h 以下。
+  \item 夜間只評估偵測效能，不宣稱警示效能。不包含自動煞車。
+\end{itemize}
+
+\subsection{研究貢獻}
+\begin{itemize}
+  \item 在單一微控制器板上整合偵測、追蹤、TTC、前車選擇與警示。
+  \item 以精確的等速接近模型估計 $1/\mathrm{TTC}$ 與其不確定度，並用保守值觸發警示。
+  \item 針對機車調整行進路徑與警示區，地平線和路徑中線都在行駛中自動估計。
+  \item 板上與桌機使用同一份程式，可以逐幀回放驗證。
+\end{itemize}
+
+% ============================================================ 2
+\section{文獻探討}
+\plan{約 1 頁}{分三個主題，每個主題最後一句說明本研究採用或不採用的理由。寫正文前要讀過每篇原文。}
+
+\subsection{單眼視覺的碰撞時間估計}
+\begin{itemize}
+  \item 視覺上的尺度擴張本身就帶有碰撞時間的資訊~\cite{lee1976}。
+  \item 單一相機可以直接由車輛在影像中的大小與位置計算 TTC，不必重建三維場景~\cite{dagan2004}。
+  \item 由接地點換算距離的誤差會隨距離快速變大~\cite{stein2003}，因此本研究以尺度法為主、距離只用來排序。
+  \item 另一種做法是直接由單眼影片預測碰撞風險~\cite{phillips2019}。
+\end{itemize}
+
+\subsection{機車的前方碰撞警示}
+\begin{itemize}
+  \item 以巢狀 Kalman filter 處理單眼相機的 FCW~\cite{lim2018}。
+  \item 以智慧型手機感測器結合 TTC 與軌跡預測，提供機車騎士警示~\cite{lim2021}；加入 IMU 與傾斜方向預測~\cite{lim2020thesis}。
+  \item 本研究的差異：全部運算在微控制器板上完成。\todo{讀原文，確認上述研究的運算平台與評估方式，再寫差異}
+\end{itemize}
+
+\subsection{物件偵測與多目標追蹤}
+\begin{itemize}
+  \item 偵測：YOLOv8~\cite{yolov8}，重疊框以 Soft-NMS 處理~\cite{bodla2017}。
+  \item 追蹤：SORT 以 Kalman filter 與 Hungarian 配對達到即時追蹤~\cite{bewley2016}；DeepSORT 加入外觀特徵~\cite{wojke2017}；ByteTrack 進一步利用低分框~\cite{zhang2022}。
+  \item 本研究採用 SORT，因為外觀特徵需要額外的網路推論，會降低板上的幀率。
+\end{itemize}
+
+% ============================================================ 3
+\section{系統設計}
+\plan{約 3 頁}{每節依「輸入、做法、為什麼這樣做」來寫。參數只放關鍵值，其餘引用設計文件。}
+
+\subsection{硬體與整體流程}
+\begin{itemize}
+  \item OpenMV N6 搭載 STM32N6：Cortex-M55（最高 800~MHz）與 Neural-ART 加速器（最高 1~GHz、600~GOPS），內建 4.2~MB SRAM~\cite{stm32n6}。
+  \item 相機影像 640$\times$400，IMU 提供偏航角速度；每幀結果都寫入 SD 卡供回放。流程見圖~\ref{fig:pipeline}。\todo{相機裝在機車上的照片、安裝高度與角度}
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[node distance=3.5mm, >=Stealth,
+      box/.style={draw, rounded corners=2pt, align=center, minimum height=10mm, font=\footnotesize}]
+    \node[box]                  (cam)  {影像擷取\\640$\times$400};
+    \node[box, right=of cam]    (det)  {YOLOv8n 偵測\\256$\times$160 int8};
+    \node[box, right=of det]    (trk)  {SORT 追蹤};
+    \node[box, right=of trk]    (ttc)  {TTC 估計\\框寬變化率};
+    \node[box, right=of ttc]    (cipv) {前車選擇\\（CIPV）};
+    \node[box, right=of cipv]   (warn) {警示邏輯\\等級 0/1/2};
+    \node[box, below=6mm of ttc] (imu) {IMU\\偏航角速度};
+    \draw[->] (cam) -- (det);
+    \draw[->] (det) -- (trk);
+    \draw[->] (trk) -- (ttc);
+    \draw[->] (ttc) -- (cipv);
+    \draw[->] (cipv) -- (warn);
+    \draw[->] (imu) -| (cipv);
+  \end{tikzpicture}
+  \caption{系統流程。所有步驟都在 OpenMV N6 上逐幀執行。}
+  \label{fig:pipeline}
+\end{figure}
+
+\subsection{物件偵測}
+\begin{itemize}
+  \item YOLOv8n，六類：bicycle、bus、car、motorcycle、person、truck。
+  \item 輸入 256$\times$160，和相機畫面同為 16:10，不需要補黑邊；量化為 int8 後由 NPU 執行。
+  \item 訓練標註由 YOLO11x 自動產生，夜間標註再以 Claude 輔助檢查；測試集另外經過人工修正。
+\end{itemize}
+
+\subsection{多目標追蹤}
+\begin{itemize}
+  \item 每個目標一個 Kalman filter，每幀以 Hungarian 配對；連續配對 2 次才確認，連續漏超過 3 幀就刪除。
+  \item 二輪與四輪車輛歸為同一群，避免偵測類別跳動造成 ID 中斷；行人自成一群。
+\end{itemize}
+
+\subsection{以框尺度估計碰撞時間}
+\begin{itemize}
+  \item 針孔模型下框寬 $w = fW/Z$。假設目標實際寬度 $W$ 不變，則
+\end{itemize}
+\begin{equation}
+  \lambda \equiv \frac{1}{\mathrm{TTC}} = -\frac{\dot{Z}}{Z} = \frac{d(\ln w)}{dt}
+  \label{eq:scale}
+\end{equation}
+\begin{itemize}
+  \item 式~\eqref{eq:scale} 不需要焦距、距離或相機俯仰角。
+  \item 狀態取 $[\ell,\lambda]$，$\ell=\ln w$。等速接近時 $\dot{\lambda}=\lambda^2$，其精確解作為 EKF 的預測式（式~\eqref{eq:ekf}）：
+\end{itemize}
+\begin{equation}
+  \ell_{k+1} = \ell_k - \ln(1-\lambda_k\Delta t), \qquad
+  \lambda_{k+1} = \frac{\lambda_k}{1-\lambda_k\Delta t}
+  \label{eq:ekf}
+\end{equation}
+\begin{itemize}
+  \item 量測雜訊由實測的框寬抖動決定：$\sigma_\ell = \max(2.5/w,\ 0.02)$，$w$ 的單位是像素。
+  \item 排除不可靠的寬度：貼近畫面邊緣、長寬比突變、超過 $3\sigma$。
+  \item 濾波器滿 1 秒而且用過 5 個寬度後，才可以用來警示。
+\end{itemize}
+
+\subsection{前車選擇（CIPV）}
+\begin{itemize}
+  \item CIPV（closest in-path vehicle）：行進路徑上最近的目標。
+  \item 地平線由汽車框的位置在行駛中估計，不用加速度計，因為加減速會使傾角失準。
+  \item 路徑半寬 $0.9+\min(0.01R,\,0.3)$~m，$R$ 為距離；只有中間 1/3 是警示區。
+  \item 轉彎時依偏航角速度彎曲路徑；切換 CIPV 時加入遲滯，避免頻繁跳動。
+\end{itemize}
+
+\subsection{警示邏輯}
+\begin{itemize}
+  \item 以保守值 $\lambda_c = \lambda - \sigma_\lambda$ 判斷，條件要持續 0.2 秒：
+\end{itemize}
+\begin{equation}
+  \text{等級 1（注意）：}\ 1/\lambda_c < 3~\mathrm{s}, \qquad
+  \text{等級 2（警告）：}\ 1/\lambda_c < 2~\mathrm{s} \qquad (\lambda_c>0)
+  \label{eq:warn}
+\end{equation}
+\begin{itemize}
+  \item 沒有量測的幀不能升級警示；條件解除 0.5 秒後才降級，每個等級至少維持 1 秒。
+  \item 門檻可對照 ISO~15623~\cite{iso15623} 與 NHTSA 的 FCW 確認測試~\cite{nhtsa2013}。\todo{查原文的 TTC 門檻數值}
+\end{itemize}
+
+% ============================================================ 4
+\section{實驗與結果}
+\plan{約 3 頁}{每節對應一個研究問題。先給數字，再說明代表什麼；未驗證的部分直接寫出來。}
+
+\subsection{實驗設置}
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{實驗資料}
+  \label{tab:data}
+  \begin{tabular}{lll}
+    \toprule
+    用途 & 內容 & 數量 \\
+    \midrule
+    偵測模型（訓練／驗證／測試） & 日間與夜間道路影像 & 6,533／930／361 張 \\
+    靜止測試 & 前方 6~m 汽車、7~m 機車 & 3,726 幀 \\
+    接近測試（地下停車場） & 汽車 6 趟、機車 5 趟、有人騎的機車 2 趟 & 5,692 幀 \\
+    道路錄影（桌機回放警示） & 日間市區 4 趟 & 42.1 分鐘 \\
+    完整系統上路（板上執行） & 日間市區 1 趟 & 5,649 幀，行車 9.6 分鐘 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{itemize}
+  \item 資料整理在表~\ref{tab:data}。測試集取自訓練時完全沒用過的行程或片段：日間兩趟、夜間一趟的最後 4 段。
+  \item TTC 參考值：用每幀前後 0.35 秒的框寬做線性擬合。它和系統使用同一段影片，\textbf{不是獨立真值}。
+\end{itemize}
+
+\subsection{偵測效能（RQ4）}
+\label{sec:det-result}
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{int8 模型在板上輸入尺寸（256$\times$160）的測試集結果；P、R 的分數門檻為 0.3}
+  \label{tab:det}
+  \begin{tabular}{lrrrrr}
+    \toprule
+    模型 & 訓練影像 & mAP50 & mAP50--95 & P & R \\
+    \midrule
+    model\_02（原始資料）       & 548   & 0.351 & 0.205 & 0.562 & 0.490 \\
+    model\_03（加入 N6 實拍）   & 4,459 & 0.519 & 0.346 & 0.595 & 0.654 \\
+    model\_04（再加入 12/05 日夜資料） & 6,533 & 0.528 & 0.337 & 0.639 & 0.651 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{itemize}
+  \item 表~\ref{tab:det}：主要的進步來自加入 N6 實拍資料（model\_02 到 model\_03）。
+  \item model\_04 和 model\_03 整體相當：mAP50 略升、mAP50--95 略降，precision 較高。
+  \item 夜間 mAP50 由 0.547 升到 0.588，但夜間測試只有 54 張、97 個框，只能視為初步結果（圖~\ref{fig:night}）。
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{night_m02_m04.jpg}
+  \caption{夜間同一幀的比較（桌機回放）。左：model\_02 沒有選出 CIPV；右：model\_04 將前方機車選為 CIPV。兩者都沒有發出警示。}
+  \label{fig:night}
+\end{figure}
+
+\subsection{碰撞時間估計（RQ2）}
+\label{sec:ttc-result}
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{停車場接近測試（只用 TTC 條件，尚未加入 CIPV 與持續時間；距離由框寬換算）}
+  \label{tab:ttc}
+  \begin{tabular}{lll}
+    \toprule
+     & 汽車（6 趟） & 機車（5 趟） \\
+    \midrule
+    第一次偵測距離             & 21--25 m     & 9--16 m \\
+    第一次滿足 $1/\lambda_c<3$~s 的距離 & 8--13 m & 3--7 m \\
+    當時的參考 TTC             & 1.8--2.5 s   & 0.5--1.0 s \\
+    $\lambda$ 比參考值落後     & 0.05--0.30 s & 0.10--0.45 s \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{itemize}
+  \item 表~\ref{tab:ttc} 加上有人騎的機車 2 趟，共 13 趟，延遲中位數約 0.2 秒，濾波器跟得上真實的接近。
+  \item 機車的瓶頸是偵測距離，不是 TTC 演算法：遠處機車的框太小。
+  \item \todo{圖：一趟汽車接近測試的 $\lambda$、$\lambda-\sigma_\lambda$ 與參考值隨時間的變化}
+  \item \todo{用地面標線或測速取得獨立的 TTC 真值，至少驗證幾趟}
+\end{itemize}
+
+\subsection{前車選擇與警示（RQ3）}
+\label{sec:warn-result}
+\begin{itemize}
+  \item 停車場接近測試：13 個真正在路徑上的警示目標全部保留；25 個不在路徑上的只剩 3 個。
+  \item 完整警示邏輯（式~\eqref{eq:warn}）接近汽車時，等級 1 在 9.8--13.7~m 發出，參考 TTC 中位數 2.1 秒；等級 2 的中位數是 1.3 秒。兩組靜止測試都沒有警示。
+  \item \todo{統一距離算法：表~\ref{tab:ttc} 的距離由框寬換算，這裡的距離由接地點與地平線換算，兩者不能直接比較}
+  \item 道路回放（表~\ref{tab:warn}）：4 趟共 27 次警示，其中 7 次達到等級 2。圖~\ref{fig:warning} 是其中一例。
+  \item 板上實際上路：9.6 分鐘內警示 2 次。1 次等級 2 是接近煞停的機車，符合規則；1 次等級 1 是地平線起始值造成的誤報，修正後的回放不再出現。
+  \item \todo{逐次人工標記 27 次警示是否合理，算出 precision 與每小時誤報次數}
+  \item \todo{用 model\_04 重跑表~\ref{tab:warn}，並完成 model\_04 的板上路測}
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{道路錄影的警示次數（桌機回放目前的警示邏輯，使用錄影當時的板上偵測結果，為 model\_04 之前的模型）}
+  \label{tab:warn}
+  \begin{tabular}{lrrr}
+    \toprule
+    行程（模型輸入） & 時間（分） & 最高等級 1 & 最高等級 2 \\
+    \midrule
+    11/19（256$\times$160） & 8.1  & 6 & 4 \\
+    11/19（192$\times$192） & 17.5 & 7 & 2 \\
+    11/21（256$\times$160） & 8.3  & 4 & 1 \\
+    11/21（192$\times$192） & 8.2  & 3 & 0 \\
+    \midrule
+    合計 & 42.1 & 20 & 7 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.92\linewidth]{warning_253.png}
+  \caption{前車煞車時的等級 1 警示（桌機回放）。距離約 4.9~m，估計 TTC 1.6 秒，保守 TTC 2.0 秒。左圖綠色為行進路徑，深綠色為警示區。}
+  \label{fig:warning}
+\end{figure}
+
+\subsection{即時性（RQ1）}
+\label{sec:runtime}
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{完整系統在板上行車時的每幀耗時（11/30 路測）}
+  \label{tab:runtime}
+  \begin{tabular}{lr@{\qquad}lr}
+    \toprule
+    步驟 & 時間（ms） & 步驟 & 時間（ms） \\
+    \midrule
+    錄影（MJPEG 寫入 SD 卡） & 59--67 & 畫框 & $\le 4$ \\
+    模型推論               & 26--32 & 前車選擇 & 0.1--0.8 \\
+    追蹤                   & $\le 8$ & 警示邏輯 & 0.1--0.2 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{itemize}
+  \item 整體 6.9--8.0~fps（表~\ref{tab:runtime}）。最花時間的是錄影，不是模型；前車選擇與警示幾乎不增加負擔。
+  \item 板上與桌機的結果在 5,649 幀中完全一致（追蹤、TTC、前車選擇與警示）。
+  \item \todo{量測關閉錄影時的 fps，這才是實際產品的速度}
+\end{itemize}
+
+% ============================================================ 5
+\section{討論}
+\plan{約 0.75 頁}{解釋結果，誠實寫限制，不重複第 4 節的數字。}
+\begin{itemize}
+  \item \textbf{尺度法為什麼適合機車：}支架角度每趟不同、行駛中會下垂，不依賴俯仰角的方法比較穩定。
+  \item \textbf{警示時機的取捨：}持續時間與保守估計減少誤報，但會使警示變晚。
+  \item \textbf{機車目標仍是弱點：}以時速 30--40~km/h 接近時，TTC 3 秒對應 25--33~m，此時機車背面只有 8--11 像素寬。
+  \item \textbf{已知的錯誤警示來源：}側面停放車輛的框寬變化、相鄰行人被框成一個、橫越路口的車輛。
+  \item \textbf{效度限制：}測試行程少；沒有獨立的距離與 TTC 真值；警示參數是用同一批錄影調整的。
+\end{itemize}
+
+% ============================================================ 6
+\section{結論與未來工作}
+\plan{約 0.25 頁}{逐一回答 RQ1 到 RQ4，各一句，再列未來工作。}
+\begin{itemize}
+  \item 結論：單一微控制器板可以完成機車 FCW 的完整流程；接近汽車時能提供可用的警示，接近機車時受限於偵測距離。
+  \item 未來工作：提高遠處機車的偵測距離、處理橫越車輛、加入自車速度、接上蜂鳴器並做騎士測試、評估夜間警示。
+\end{itemize}
+
+\section*{AI 工具使用聲明}
+\begin{itemize}
+  \item 本專題在標註檢查、程式開發與報告撰寫時使用 Claude。\todo{依學校或系上的規範修改用詞}
+\end{itemize}
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}
